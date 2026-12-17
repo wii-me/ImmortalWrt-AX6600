@@ -39,10 +39,10 @@ if [ -f "$CFG_FILE" ]; then
 fi
 apply_sed_to_matches "./feeds/luci/modules/luci-mod-system/" "flash.js" "s/192\\.168\\.[0-9]*\\.[0-9]*/$SAFE_WRT_IP/g"
 
-# 3. 源码级三频 Wi-Fi 开箱默认信道与频宽修复（仅首次生成 /etc/config/wireless 时生效，保留配置升级绝不覆盖）
-#    - 2.4G -> channel 6 / HE20 / US
-#    - 5.2G (first_ch < 100) -> channel 36 / HE160 / US
-#    - 5.8G (first_ch >= 100) -> channel 149 / HE80 / US（彻底避开 100–144 DFS 雷达信道，国行设备开机秒连）
+# 3. 源码级三频 Wi-Fi 开箱默认信道、频宽、SSID 与无密码设置（仅首次生成 /etc/config/wireless 时生效，保留配置升级绝不覆盖）
+#    - 2.4G -> SSID X--X / channel 6 / HE20 / US / 无密码
+#    - 5.2G (first_ch < 100) -> SSID X+ / channel 36 / HE160 / US / 无密码
+#    - 5.8G (first_ch >= 100) -> SSID X / channel 149 / HE80 / US / 无密码（彻底避开 100–144 DFS 雷达信道，国行设备开机秒连）
 WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
 test -f "$WIFI_UC"
 python3 - "$WIFI_UC" << 'PY_WIFI'
@@ -54,29 +54,78 @@ txt = p.read_text(encoding="utf-8")
 anchor = "\t\t\tlet sae = ap_defaults && band_name == '6G';"
 assert txt.count(anchor) == 1, f"mac80211.uc anchor mismatch: count={txt.count(anchor)}"
 
-patch = """\t\t\tlet first_ch = rband.default_channel ?? band.default_channel ?? 0;
+patch = """\t\t\tlet custom_ssid = null;
+\t\t\tlet first_ch = rband.default_channel ?? band.default_channel ?? 0;
 \t\t\tif (band_name == '2G') {
 \t\t\t\tchannel = '6';
 \t\t\t\thtmode = 'HE20';
+\t\t\t\tcustom_ssid = 'X--X';
 \t\t\t} else if (band_name == '5G') {
 \t\t\t\tif (first_ch >= 100) {
 \t\t\t\t\tchannel = '149';
 \t\t\t\t\thtmode = 'HE80';
+\t\t\t\t\tcustom_ssid = 'X';
 \t\t\t\t} else {
 \t\t\t\t\tchannel = '36';
 \t\t\t\t\thtmode = 'HE160';
+\t\t\t\t\tcustom_ssid = 'X+';
 \t\t\t\t}
 \t\t\t}
 \t\t\tauto_htmode = null;
 \t\t\tchannels = null;
 """ + anchor
 
-p.write_text(txt.replace(anchor, patch, 1), encoding="utf-8")
+txt = txt.replace(anchor, patch, 1)
+
+old_iface = """\t\t\tset_section(iface, 'wifi-iface', {
+\t\t\t\tdevice: name, network: 'lan', mode: 'ap',
+\t\t\t\tssid: defaults?.ssid || (ap_defaults ? default_ssid(band_name, rband.default_channel ?? band.default_channel) : 'OWRT'),
+\t\t\t\tencryption: defaults?.encryption || (sae ? 'sae+ccmp' : 'psk2+ccmp'),
+\t\t\t\tieee80211w: sae ? '2' : null,
+\t\t\t\tkey: defaults?.key || (ap_defaults && preset ? preset.key : '12345678'), disabled: needs_country ? '1' : '0'
+\t\t\t});"""
+
+new_iface = """\t\t\tset_section(iface, 'wifi-iface', {
+\t\t\t\tdevice: name, network: 'lan', mode: 'ap',
+\t\t\t\tssid: defaults?.ssid || custom_ssid || (ap_defaults ? default_ssid(band_name, rband.default_channel ?? band.default_channel) : 'OWRT'),
+\t\t\t\tencryption: defaults?.encryption || 'none',
+\t\t\t\tieee80211w: null,
+\t\t\t\tkey: defaults?.key || null, disabled: needs_country ? '1' : '0'
+\t\t\t});"""
+
+assert txt.count(old_iface) == 1, f"mac80211.uc wifi-iface anchor mismatch: count={txt.count(old_iface)}"
+p.write_text(txt.replace(old_iface, new_iface, 1), encoding="utf-8")
 PY_WIFI
 grep -q "channel = '149';" "$WIFI_UC"
 grep -q "channel = '36';" "$WIFI_UC"
 grep -q "channel = '6';" "$WIFI_UC"
-echo "✅ mac80211.uc 三频默认信道修复已注入 (2.4G=ch6/HE20, 5.2G=ch36/HE160, 5.8G=ch149/HE80)"
+grep -q "custom_ssid = 'X--X';" "$WIFI_UC"
+grep -q "custom_ssid = 'X+';" "$WIFI_UC"
+grep -q "custom_ssid = 'X';" "$WIFI_UC"
+grep -q "encryption: defaults?.encryption || 'none'" "$WIFI_UC"
+echo "✅ mac80211.uc 三频默认 SSID (X--X / X+ / X)、无密码与信道修复已注入"
+
+# 3b. 默认网口角色互换：2.5G 口 (wan) 改为 LAN，第 1 个千兆口 (lan1) 改为 WAN
+NET_BOARD="./target/linux/qualcommax/ipq60xx/base-files/etc/board.d/02_network"
+test -f "$NET_BOARD"
+python3 - "$NET_BOARD" << 'PY_NET'
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+old_entry = "\tglinet,gl-ax1800|\\\n\tjdcloud,re-cs-02|\\\n"
+assert txt.count(old_entry) == 1, f"02_network jdcloud,re-cs-02 anchor mismatch: count={txt.count(old_entry)}"
+new_entry = (
+    "\tjdcloud,re-cs-02)\n"
+    '\t\tucidef_set_interfaces_lan_wan "wan lan2 lan3 lan4" "lan1"\n'
+    "\t\t;;\n"
+    "\tglinet,gl-ax1800|\\\n"
+)
+p.write_text(txt.replace(old_entry, new_entry, 1), encoding="utf-8")
+PY_NET
+grep -q 'ucidef_set_interfaces_lan_wan "wan lan2 lan3 lan4" "lan1"' "$NET_BOARD"
+echo "✅ 02_network 网口角色已互换 (LAN: wan+lan2+lan3+lan4, WAN: lan1)"
 
 # 4. 闪存寿命保护：合规初始化每周 fstrim 定时任务（防止高频 Docker 磨损 eMMC）
 INIT_DIR="./package/base-files/files/etc/init.d"

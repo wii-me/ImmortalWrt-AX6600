@@ -297,7 +297,8 @@ jobs:
             - **源码上游**: `VIKINGYFY/immortalwrt` (`owrt` @ `${{ env.WRT_HASH }}`, Linux 6.18 LTS + 开源 PPE)
             - **默认主题**: `luci-theme-carbon` + `nlbwmon`（保留 `bootstrap` 兜底）
             - **内置核心**: Honk (外置 `vmlinux-btf` / eBPF) + Tailscale + IPv6 三模开关 + Docker / Dockerman + `partexp` + `athena-led`
-            - **三频出厂默认**: `2.4G` ch6/HE20、`5.2G` ch36/HE160、`5.8G` ch149/HE80（免 DFS，美区 US）
+            - **三频出厂默认**: `2.4G` `X--X` (ch6/HE20)、`5.2G` `X+` (ch36/HE160)、`5.8G` `X` (ch149/HE80)，默认无密码、美区 US
+            - **默认网口**: 2.5G 口 (`wan`) 已改为 LAN 口，第 1 个千兆口 (`lan1`) 已改为默认 WAN 口
             - **物理按键**: 小键短按开关 LED 屏，大键长按 3 秒熄屏并重启
             - **默认后台**: `192.168.2.1` / 空密码；刷机前请确认已刷扩容 GPT 分区表（`rootfs` ≥ 256 MB）
 
