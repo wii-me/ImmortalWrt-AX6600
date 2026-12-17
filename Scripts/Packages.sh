@@ -77,14 +77,14 @@ cat > daeuniverse/vmlinux-btf/Makefile << 'EOF'
 PKG_DIR:=$(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
 include $(TOPDIR)/rules.mk
+include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=vmlinux-btf
-PKG_VERSION:=$(LINUX_VERSION)
+PKG_VERSION:=$(if $(LINUX_VERSION),$(LINUX_VERSION),6.18)
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-only
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
-include $(INCLUDE_DIR)/kernel.mk
 include $(INCLUDE_DIR)/package.mk
 
 define Package/vmlinux-btf
@@ -94,7 +94,6 @@ define Package/vmlinux-btf
   URL:=https://github.com/QiuSimons/vmlinux-btf
   LICENSE:=GPL-2.0-only
   DEPENDS:=
-  PROVIDES:=@vmlinux-btf
   EXTRA_DEPENDS:=kernel (=$(LINUX_VERSION)~$(LINUX_VERMAGIC)-r$(LINUX_RELEASE))
 endef
 
