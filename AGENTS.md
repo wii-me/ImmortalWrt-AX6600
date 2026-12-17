@@ -31,5 +31,5 @@ Before delivering any build:
 1. Download assets to `dist/` and verify `sha256sum -c sha256sums.txt` exits `0`.
 2. Verify `.bin` sizes stay safe for expanded `rootfs` partitions (>= 256 MB).
 3. Parse `*.manifest` and assert all required packages are present (with non-`0` `luci-app-honk` / `luci-lib-daeuniverse` versions) and all trimmed packages are absent.
-4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO_BTF=y` and `CONFIG_IPQ_MEM_PROFILE_1024=y`.
+4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO_BTF=y`.
 5. Never automatically log into or flash user routers.

@@ -29,7 +29,7 @@
 ## 一、固件特性与平台优化
 
 ### 1. 硬件架构与雅典娜专属调优
-- **硬件平台**：Qualcomm IPQ6010（4 核 Cortex-A53 1.8 GHz / **1 GB RAM** / eMMC / QCA8081 2.5G 口），开启 `CONFIG_IPQ_MEM_PROFILE_1024=y`。
+- **硬件平台**：Qualcomm IPQ6010（4 核 Cortex-A53 1.8 GHz / **1 GB RAM** / eMMC / QCA8081 2.5G 口），Linux 6.18 设备树原生启用 `qcom,ath11k-fw-memory-mode = <1>` 内存模式。
 - **低温开源加速**：采用 `VIKINGYFY` 开源 **Qualcomm PPE + Flowtable + SONiC FullCone NAT1**（已移除高发热闭源 NSS，原生内置 QCA8081 2.5G 口时钟修复防止出方向丢包/掉速）。
 - **系统稳定性增强**：`vm.min_free_kbytes=16384`、启用 `zram-swap`、开启 TCP `BBR` + `fq`、关闭副作用较大的 `skb_recycler` 与冲突的 `mountd`。
 - **eMMC 闪存寿命保护**：全新刷机自动初始化每周日 `04:00` `fstrim -av`（保留配置升级不篡改用户已有的 `/etc/crontabs/root`），默认配置 `/etc/docker/daemon.json` 容器日志轮转（单文件上限 `10m` × 3 份）。

@@ -1,10 +1,9 @@
 # ImmortalWrt-AX6600 (JDCloud RE-CS-02) 精简 + Docker + Honk/BTF + Tailscale + Carbon 定制配置
 
-# --- 基础构建参数与硬件优化（沿用 AX6600 1GB 内存与高通 PPE/Firewall4 优化）---
+# --- 基础构建参数与硬件优化（Linux 6.18 DTS 原生管理 ath11k 内存模式）---
 CONFIG_CCACHE=y
 CONFIG_DEVEL=y
 CONFIG_KERNEL_CC_OPTIMIZE_FOR_PERFORMANCE=y
-CONFIG_IPQ_MEM_PROFILE_1024=y
 CONFIG_FEED_video=n
 CONFIG_FEED_pon_drivers=n
 CONFIG_FEED_pon_userspace=n

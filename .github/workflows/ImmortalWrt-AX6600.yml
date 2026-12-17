@@ -130,7 +130,6 @@ jobs:
 
           for SYM in \
             CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02 \
-            CONFIG_IPQ_MEM_PROFILE_1024 \
             CONFIG_KERNEL_DEBUG_INFO_BTF \
             CONFIG_PACKAGE_fullconenat-sonic \
             CONFIG_PACKAGE_kmod-nft-offload \
@@ -159,8 +158,12 @@ jobs:
             fi
           done
 
+          if grep -q "^CONFIG_PACKAGE_kmod-qca-nss-.*=y" .config; then
+            echo "::error::断言失败: 发现旧版 NSS 模块残留!"
+            FAIL=1
+          fi
+
           for FORBIDDEN in \
-            CONFIG_PACKAGE_kmod-qca-nss- \
             CONFIG_PACKAGE_kmod-nft-fullcone \
             CONFIG_PACKAGE_luci-app-openclash \
             CONFIG_PACKAGE_luci-app-passwall \
@@ -171,7 +174,7 @@ jobs:
             CONFIG_PACKAGE_luci-app-p910nd \
             CONFIG_PACKAGE_kmod-usb-printer \
             CONFIG_PACKAGE_luci-app-https-dns-proxy; do
-            if grep -q "^${FORBIDDEN}.*=y" .config; then
+            if grep -q "^${FORBIDDEN}=y" .config; then
               echo "::error::断言失败: 禁止包 ${FORBIDDEN} 意外入选!"
               FAIL=1
             fi
