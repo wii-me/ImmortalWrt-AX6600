@@ -18,6 +18,12 @@ if ! uci -q get system.@imm_init[0].ax6600_custom_init >/dev/null 2>&1; then
 		uci set firewall.@defaults[0].flow_offloading_hw='0'
 		uci commit firewall
 	fi
+	if uci -q get dropbear.@dropbear[0] >/dev/null 2>&1; then
+		uci -q delete dropbear.@dropbear[0]._direct || true
+		uci -q delete dropbear.@dropbear[0].DirectInterface || true
+		uci -q delete dropbear.@dropbear[0].Interface || true
+		uci commit dropbear
+	fi
 	uci set system.@imm_init[0].ax6600_custom_init='1'
 	uci commit system
 fi

@@ -15,6 +15,7 @@ When modifying, building, verifying, or auditing firmware and configs for this r
 - **Preserve `luci.mk` Git Versioning**: Do NOT delete `package/daeuniverse/.git` in `Scripts/Packages.sh` so `luci-app-honk` and `luci-lib-daeuniverse` get proper non-`0` `YY.DDD.SSSSS~<hash>` versions.
 - **Tri-Band Wi-Fi First-Boot Fix (`Scripts/Settings.sh`)**: Preserve the `mac80211.uc` channel/bandwidth/SSID patch (`2G`: `X--X` ch6/HE20, `5.2G`: `X+` ch36/HE160, `5.8G`: `X` ch149/HE80, `country: US`, open `encryption: 'none'`, clearing `auto_htmode`/`channels`). Because `mac80211.uc` checks `radio_exists()`, keep-settings upgrades are never overwritten.
 - **Port Role Swap (`Scripts/Settings.sh`)**: Preserve the `02_network` `jdcloud,re-cs-02` patch setting `ucidef_set_interfaces_lan_wan "wan lan2 lan3 lan4" "lan1"` (2.5G `wan` physical port moves into LAN, `lan1` becomes default WAN).
+- **First-Boot SSH Unbinding (`files/etc/uci-defaults/zz-99-custom-defaults`)**: Preserve clearing `dropbear.@dropbear[0]._direct`, `DirectInterface`, and `Interface` on initial flash so SSH works cleanly over Tailscale without keeping-settings overrides.
 - **Hardware Buttons (`files/etc/rc.button/`)**:
   - `BTN_1` (`gpio71`): short press toggles `athena_led.config.enable` with 1s debounce.
   - `wps` (`gpio72`): holding >= 3s stops `athena_led` for visual feedback and runs `sync && reboot` (short press < 3s ignored).
