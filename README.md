@@ -1,0 +1,110 @@
+# ImmortalWrt-AX6600 (JDCloud RE-CS-02 / 京东云雅典娜 AX6600)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Target](https://img.shields.io/badge/Target-JDCloud_AX6600_(IPQ6010)-orange)
+![Kernel](https://img.shields.io/badge/Kernel-Linux_6.18_LTS_(PPE)-green)
+![AI Managed](https://img.shields.io/badge/Maintained_by-AI_Agent-purple)
+[![GitHub Release](https://img.shields.io/github/v/release/wii-me/ImmortalWrt-AX6600?label=Release)](https://github.com/wii-me/ImmortalWrt-AX6600/releases)
+
+基于源头上游 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支，**Linux 6.18 LTS + 开源 Qualcomm PPE + SONiC FullCone NAT1 + `firewall4` + `apk`**）构建的 **京东云无线宝雅典娜 AX6600（RE-CS-02 / IPQ6010 / 1GB RAM / eMMC）** 精简定制开源固件仓库。
+
+面向 **日常高稳定路由 + Honk (eBPF 透明代理) + Tailscale + IPv6 三模开关 + 轻量 Docker 容器 + Carbon 现代主题** 深度整合，同时吸收了雅典娜平台经实战验证的稳定性调优、eMMC 寿命保护与三频免踩坑出厂信道修正。
+
+> [!NOTE]
+> **本项目由 AI 全流程托管与智能判断升级**
+> - **AI 全流程自动维护**：每日自动巡检源头上游源码、自主综合评估是否值得升级、按需触发 GitHub Actions 云编译、校验产物完整性与包清单、自动撰写中文更新日志并同步更新 [Releases](https://github.com/wii-me/ImmortalWrt-AX6600/releases) 与 [CHANGELOG.md](CHANGELOG.md)。
+> - **仅跟踪底层固件上游**：日常仅检查 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支）的新增提交，不因插件单独更新而盲目空编；确认值得升级触发编译时，会自动同步拉取最新 `luci-theme-carbon`、`honk`、`tailscale` 与 `luci-app-partexp` 一并构建。
+> - **安全与边界约束**：AI 严格遵守 [AGENTS.md](AGENTS.md) 中的公开仓库防泄密与校验门禁，仓库不含任何个人无线密码、定时任务、推送密钥或节点配置；AI 仅负责固件构建与发布，**绝不自动登录或刷写任何路由器设备**。
+
+> [!WARNING]
+> **刷机与分区扩容红线（刷机前必读）**
+> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；本固件集成 `Docker + Honk + Tailscale + Carbon` 后体积约 **65–85 MB**，**绝对不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
+> - **正确首次刷入顺序**：请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入本仓库的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并提前核对 `sha256sums.txt`。
+> - **Docker 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker `data-root` 设置为该挂载点下的**子目录**（例如 `/mnt/mmcblk0pXX/docker`），切勿直接放在 `/overlay` 中。
+> - **跨机型备份提醒**：若从其他平台（如 MT7981 RAX3000M）迁移过来，**切勿直接还原跨机型完整备份包**，请全新刷机后仅单独迁移 `/etc/honk/config.dae` 等应用配置。
+> - **免责声明**：刷机存在变砖、失联等固有风险，请在有线直连、供电稳定及具备 U-Boot/TTL 救砖准备下操作；本项目基于 [MIT 许可证](LICENSE) 按原样提供。
+
+---
+
+## 一、固件特性与平台优化
+
+### 1. 硬件架构与雅典娜专属调优
+- **硬件平台**：Qualcomm IPQ6010（4 核 Cortex-A53 1.8 GHz / **1 GB RAM** / eMMC / QCA8081 2.5G 口），开启 `CONFIG_IPQ_MEM_PROFILE_1024=y`。
+- **低温开源加速**：采用 `VIKINGYFY` 开源 **Qualcomm PPE + Flowtable + SONiC FullCone NAT1**（已移除高发热闭源 NSS，原生内置 QCA8081 2.5G 口时钟修复防止出方向丢包/掉速）。
+- **系统稳定性增强**：`vm.min_free_kbytes=16384`、启用 `zram-swap`、开启 TCP `BBR` + `fq`、关闭副作用较大的 `skb_recycler` 与冲突的 `mountd`。
+- **eMMC 闪存寿命保护**：全新刷机自动初始化每周日 `04:00` `fstrim -av`（保留配置升级不篡改用户已有的 `/etc/crontabs/root`），默认配置 `/etc/docker/daemon.json` 容器日志轮转（单文件上限 `10m` × 3 份）。
+- **默认禁用硬件流表卸载**：出厂 `firewall` 默认保持 `flow_offloading='0'`，确保 `honk` 的 eBPF 透明代理完整接管流量（不启用 `honk` 时可在后台随时开启）。
+
+### 2. 三频 Wi-Fi 出厂配置（源码级免 DFS 踩坑修复）
+针对上游 `mac80211.uc` 全频段 `channel='auto'` 导致 5.8G 经常落入 `100–144` 雷达信道、国行手机电脑完全搜不到信号的问题，已对 `mac80211.uc` 做源码级开箱锁定（保留配置升级时绝不覆盖用户现有配置）：
+
+| 频段 | 识别方式 | 出厂默认信道 | 出厂默认频宽 | 地区码 | 说明 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **2.4G** | `band == 2G` | `6` | `HE20` | `US` | 稳定抗干扰，物联网设备兼容佳 |
+| **5.2G** | `band == 5G` (`first_ch < 100`) | `36` | `HE160` | `US` | 4×4 满血 160MHz（跨 52–64 雷达信道约等 60 秒后上线；若偶发断流可降为 `HE80` 免 DFS） |
+| **5.8G** | `band == 5G` (`first_ch >= 100`) | `149` | `HE80` | `US` | **彻底避开 100–144 雷达信道，开机秒出信号，国行终端全兼容** |
+
+### 3. 物理按键定制
+| 物理按键 | 触发方式 | 自定义功能 |
+| :--- | :--- | :--- |
+| **小键**（屏幕按键 / `BTN_1`） | 短按一下（内置 1 秒防抖） | 一键切换雅典娜 LED 点阵屏开关（与 `athena_led` UCI 配置同步） |
+| **大键**（顶部主按键 / `wps`） | 长按 **3 秒**（短按忽略防误触） | 先熄灭 LED 点阵屏作为视觉反馈，随后安全 `sync && reboot` 重启路由器 |
+| **重置针孔**（`reset`） | 保持原厂标准 | 短按重启，长按 ≥ 5 秒恢复出厂设置 |
+
+### 4. 出厂默认参数与内置组件
+- **管理后台**：`http://192.168.2.1`，空管理员密码（首次登录后请立即设置强密码），主机名 `ImmortalWrt-AX6600`。
+- **默认主题**：[mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)（苹果风毛玻璃主题 + `nlbwmon` 首页按设备实时网速，保留 `bootstrap` 兜底）。
+- **Honk 全家桶**：内核原生 `CONFIG_KERNEL_DEBUG_INFO_BTF=y` + `vmlinux-btf-builtin` + `honk`（静态 `musl-full` 预编译封装，禁用 strip 保留 eBPF ELF）+ `luci-app-honk` + `luci-lib-daeuniverse` + `v2ray-geoip`/`geosite` + `@daeuniverse` 源与公钥。
+- **Tailscale & IPv6 三模开关**：`tailscale` + `luci-app-tailscale-community`；集成「全开 / 仅外网 IPv6 / 彻底关闭」三模一键切换与 `honk` AAAA 联动。
+- **Docker 与存储**：`dockerd` + `docker-compose` + `luci-app-dockerman` + `luci-app-partexp`（eMMC 独立分区扩容）+ USB/eMMC 自动挂载 + `luci-app-athena-led`（点阵屏）。
+- **已精简移除**：`OpenClash`、`PassWall` / `PassWall2`、`AdGuard Home`、`Samba4`、`UPnP`、`p910nd` 打印机、`https-dns-proxy`、`sentinel`、`attendedsysupgrade`。
+
+---
+
+## 二、Docker 1GB 内存使用与协同建议
+
+1. **轻量容器建议**：系统开机占用约 `300–420 MB`，空载 Docker 约占 `40–60 MB`，日常可预留约 `450–550 MB` 运行轻量容器（如签到、脚本、轻量 Web）；建议所有容器内存总计控制在 **300 MB 以内**，避免 OOM 影响无线与代理服务。
+2. **`honk` 与 Docker 桥接协同**：在 `/etc/honk/config.dae` 的 `routing` 段中建议显式放行 `dip(100.64.0.0/10) -> direct(must)`（Tailscale）与 `dip(172.16.0.0/12) -> direct(must)`（Docker 默认网桥）。
+3. **Tailscale 防火墙提示**：如果在 LuCI 点击了「自动配置防火墙」，会触发 `netifd` 重载清空 `tailscale0` 地址与策略路由表，请紧接着执行一次 `/etc/init.d/tailscale restart` 恢复子网路由。
+
+---
+
+## 三、目录结构
+
+```text
+├── .github/
+│   ├── scripts/
+│   │   ├── prepare-build-host.sh          # 复用 Runner Go 与禁用 Python PGO 加速脚本
+│   │   └── prepare-i2c-tools.sh           # 按需精简 i2c-tools Python 绑定
+│   └── workflows/
+│       └── ImmortalWrt-AX6600.yml         # 主云编译工作流（workflow_dispatch，含 BTF/配置断言与保留最新 3 版 Release）
+├── Config/
+│   ├── IPQ60XX-WIFI-YES.txt               # 雅典娜 AX6600 (jdcloud_re-cs-02) 目标平台配置
+│   └── GENERAL_AX6600.txt                 # 精简包、BTF/eBPF、Docker、Carbon 与 Honk 配置
+├── Scripts/
+│   ├── Packages.sh                        # 拉取 Carbon、partexp 与 daeuniverse，封装 honk 预编译包
+│   └── Settings.sh                        # 设置 192.168.2.1、mac80211.uc 三频默认信道、fstrim 与 keep.d
+├── files/
+│   ├── etc/
+│   │   ├── apk/                           # @daeuniverse 源与签名公钥
+│   │   ├── rc.button/{BTN_1,wps}          # 小键开关 LED 屏 / 大键长按 3 秒熄屏重启
+│   │   ├── sysctl.d/99-ax6600-bbr.conf    # 开启 TCP BBR + fq
+│   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading 与 Docker 日志轮转
+│   ├── usr/bin/ipv6-switch                # 通用 IPv6 三模切换核心脚本
+│   └── ...                                # IPv6 开关 LuCI 界面、ACL 与菜单
+├── AGENTS.md                              # AI 助手脱敏、编译与产物校验规范
+├── CHANGELOG.md                           # 版本更新日志
+├── LICENSE                                # MIT 许可证
+└── README.md
+```
+
+---
+
+## 四、致谢与上游项目
+
+- 底层源码上游：[VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) (`owrt`)
+- AX6600 工程参考：[ones20250/Openwrt-AX6600](https://github.com/ones20250/Openwrt-AX6600)
+- 默认主题：[mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)
+- Honk 引擎与 LuCI：[daeuniverse/honk](https://github.com/daeuniverse/honk)、[daeuniverse/openwrt-packages](https://github.com/daeuniverse/openwrt-packages)
+- 分区扩容工具：[sirpdboy/luci-app-partexp](https://github.com/sirpdboy/luci-app-partexp)
+- Tailscale LuCI：[immortalwrt/luci (`luci-app-tailscale-community`)](https://github.com/immortalwrt/luci)

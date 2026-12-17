@@ -1,0 +1,35 @@
+# AI Agent Guardrails for `wii-me/ImmortalWrt-AX6600`
+
+When modifying, building, verifying, or auditing firmware and configs for this repository, strictly follow every rule below.
+
+## 1. Public Repo Secret-Safety Gate (Non-Negotiable)
+- **Public Repository**: `wii-me/ImmortalWrt-AX6600` is a **PUBLIC** repository (`isPrivate: false`).
+- **Forbidden Personal Files & Secrets**: NEVER create, stage, or commit `files/etc/config/wireless` (contains personal Wi-Fi PSKs), `files/etc/crontabs/root`, Bark device keys, router/SSH passwords, proxy node URIs, subscription URLs, WAN IPs, or personal domains.
+- **Pre-Push Verification**: Before every `git push` or release update:
+  1. Assert `test ! -e files/etc/config/wireless && test ! -e files/etc/crontabs/root`.
+  2. Scan modified/staged files to confirm zero passwords, personal SSIDs, Bark keys, proxy URIs, or private domains/IPs are present.
+
+## 2. Upstream & Architecture Rules (`Config/`, `Scripts/`, `files/`)
+- **Upstream Source**: Track `https://github.com/VIKINGYFY/immortalwrt.git` (`owrt` branch, Linux 6.18 LTS + open-source Qualcomm PPE + `firewall4` + `apk`).
+- **No Inline Shell `$` Variables in `Build/Prepare`**: Always keep `honk` prebuilt tarball download/SHA256/extract in standalone `package/daeuniverse/honk/prepare-honk.sh` (invoked by `honk/Makefile`) and preserve `RSTRIP:=:` and `STRIP:=:` so embedded eBPF ELF sections stay intact.
+- **Preserve `luci.mk` Git Versioning**: Do NOT delete `package/daeuniverse/.git` in `Scripts/Packages.sh` so `luci-app-honk` and `luci-lib-daeuniverse` get proper non-`0` `YY.DDD.SSSSS~<hash>` versions.
+- **Tri-Band Wi-Fi First-Boot Fix (`Scripts/Settings.sh`)**: Preserve the `mac80211.uc` channel/bandwidth patch (`2G`: ch6/HE20, `5.2G`: ch36/HE160, `5.8G`: ch149/HE80, `country: US`, clearing `auto_htmode`/`channels`). Because `mac80211.uc` checks `radio_exists()`, keep-settings upgrades are never overwritten.
+- **Hardware Buttons (`files/etc/rc.button/`)**:
+  - `BTN_1` (`gpio71`): short press toggles `athena_led.config.enable` with 1s debounce.
+  - `wps` (`gpio72`): holding >= 3s stops `athena_led` for visual feedback and runs `sync && reboot` (short press < 3s ignored).
+- **Required vs Trimmed Packages**:
+  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf-builtin`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
+  - Trimmed / forbidden: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-samba4`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
+
+## 3. GitHub Actions CI Rules (`.github/workflows/ImmortalWrt-AX6600.yml`)
+- **Manual / On-Demand Only**: Keep `workflow_dispatch` only (no blind daily `schedule` cron).
+- **Keep `pahole` & `CONFIG_KERNEL_DEBUG_INFO_BTF=y`**: Native `/sys/kernel/btf/vmlinux` generation requires `pahole` on the runner while keeping `CONFIG_BPF_TOOLCHAIN_NONE=y`.
+- **Versioned Releases (Keep Latest 3)**: Releases publish tag `ax6600-<YYYYMMDD_HHMM>-r0-<hash>` including `version.buildinfo` and prune releases/tags older than the latest 3 versions. Always resolve the latest tag dynamically with `gh release list -R wii-me/ImmortalWrt-AX6600 -L 1 --json tagName -q '.[0].tagName'`.
+
+## 4. Mandatory Post-Build Release Verification
+Before delivering any build:
+1. Download assets to `dist/` and verify `sha256sum -c sha256sums.txt` exits `0`.
+2. Verify `.bin` sizes stay safe for expanded `rootfs` partitions (>= 256 MB).
+3. Parse `*.manifest` and assert all required packages are present (with non-`0` `luci-app-honk` / `luci-lib-daeuniverse` versions) and all trimmed packages are absent.
+4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO_BTF=y` and `CONFIG_IPQ_MEM_PROFILE_1024=y`.
+5. Never automatically log into or flash user routers.

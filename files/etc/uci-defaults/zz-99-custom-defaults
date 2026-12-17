@@ -1,0 +1,44 @@
+#!/bin/sh
+
+# 1. 确保默认主题为 Carbon（全新刷机及从旧固件平滑迁移）
+if [ -d /www/luci-static/carbon ]; then
+	cur_theme="$(uci -q get luci.main.mediaurlbase || true)"
+	if [ -z "$cur_theme" ] || [ "$cur_theme" = "/luci-static/bootstrap" ] || [ "$cur_theme" = "/luci-static/aurora" ] || [ "$cur_theme" = "/luci-static/proton2025" ] || [ ! -d "/www${cur_theme}" ]; then
+		uci set luci.main.mediaurlbase='/luci-static/carbon'
+	fi
+	uci set luci.themes.Carbon='/luci-static/carbon'
+	uci commit luci
+fi
+
+# 2. 首次刷机初始化防火墙安全默认值（关闭 PPE/Flowtable 卸载，避免绕过 honk eBPF；保留配置升级不覆盖用户设置）
+uci -q get system.@imm_init[0] >/dev/null 2>&1 || uci -q add system imm_init >/dev/null 2>&1 || true
+if ! uci -q get system.@imm_init[0].ax6600_custom_init >/dev/null 2>&1; then
+	if uci -q get firewall.@defaults[0] >/dev/null 2>&1; then
+		uci set firewall.@defaults[0].flow_offloading='0'
+		uci set firewall.@defaults[0].flow_offloading_hw='0'
+		uci commit firewall
+	fi
+	uci set system.@imm_init[0].ax6600_custom_init='1'
+	uci commit system
+fi
+
+# 3. 首次初始化 Docker 引擎默认日志轮转（防止容器日志写爆 eMMC）
+if [ ! -f /etc/docker/daemon.json ]; then
+	mkdir -p /etc/docker
+	cat > /etc/docker/daemon.json << 'EOF_DOCKER'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+EOF_DOCKER
+fi
+
+# 4. 注释 distfeeds.list 中可能失效的 video/packages.adb 行，避免 apk update 报 99 错误
+if [ -f /etc/apk/repositories.d/distfeeds.list ]; then
+	sed -i '/^[[:space:]]*[^#].*\/video\/packages\.adb/s/^/# /' /etc/apk/repositories.d/distfeeds.list
+fi
+
+exit 0

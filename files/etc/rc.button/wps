@@ -1,0 +1,28 @@
+#!/bin/sh
+# 雅典娜 AX6600 大键（wps / gpio72）：长按 3 秒熄屏提示并重启路由器（短按忽略防误触）
+
+trigger_reboot() {
+	[ -f /tmp/.wps_reboot_triggered ] && return 0
+	: > /tmp/.wps_reboot_triggered
+	logger -t button-wps "WPS key held >=3s: stopping LED screen and rebooting"
+	echo "REBOOT (wps button held >=3s)" > /dev/console 2>/dev/null || true
+	/etc/init.d/athena_led stop >/dev/null 2>&1 || true
+	sync
+	reboot
+}
+
+case "$ACTION" in
+pressed)
+	return 3
+	;;
+timeout)
+	trigger_reboot
+	;;
+released)
+	if [ "${SEEN:-0}" -ge 3 ]; then
+		trigger_reboot
+	fi
+	;;
+esac
+
+return 0
