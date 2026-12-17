@@ -18,12 +18,12 @@ When modifying, building, verifying, or auditing firmware and configs for this r
   - `BTN_1` (`gpio71`): short press toggles `athena_led.config.enable` with 1s debounce.
   - `wps` (`gpio72`): holding >= 3s stops `athena_led` for visual feedback and runs `sync && reboot` (short press < 3s ignored).
 - **Required vs Trimmed Packages**:
-  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf-builtin`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
+  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
   - Trimmed / forbidden: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-samba4`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
 
 ## 3. GitHub Actions CI Rules (`.github/workflows/ImmortalWrt-AX6600.yml`)
 - **Manual / On-Demand Only**: Keep `workflow_dispatch` only (no blind daily `schedule` cron).
-- **Keep `pahole` & `CONFIG_KERNEL_DEBUG_INFO_BTF=y`**: Native `/sys/kernel/btf/vmlinux` generation requires `pahole` on the runner while keeping `CONFIG_BPF_TOOLCHAIN_NONE=y`.
+- **Keep `pahole` & Detached `vmlinux-btf`**: Native `CONFIG_KERNEL_DEBUG_INFO_BTF=y` inflates `uImage.itb` past `jdcloud_re-cs-02`'s 6 MiB `0:HLOS` limit (`7.34 MiB > 6.00 MiB`). Keep `CONFIG_KERNEL_DEBUG_INFO=y`, `CONFIG_KERNEL_DEBUG_INFO_REDUCED=n`, `CONFIG_KERNEL_DEBUG_INFO_BTF=n`, and build detached `/usr/lib/debug/boot/vmlinux` via `pahole --btf_encode_detached` inside `daeuniverse/vmlinux-btf`.
 - **Versioned Releases (Keep Latest 3)**: Releases publish tag `ax6600-<YYYYMMDD_HHMM>-r0-<hash>` including `version.buildinfo` and prune releases/tags older than the latest 3 versions. Always resolve the latest tag dynamically with `gh release list -R wii-me/ImmortalWrt-AX6600 -L 1 --json tagName -q '.[0].tagName'`.
 
 ## 4. Mandatory Post-Build Release Verification
@@ -31,5 +31,5 @@ Before delivering any build:
 1. Download assets to `dist/` and verify `sha256sum -c sha256sums.txt` exits `0`.
 2. Verify `.bin` sizes stay safe for expanded `rootfs` partitions (>= 256 MB).
 3. Parse `*.manifest` and assert all required packages are present (with non-`0` `luci-app-honk` / `luci-lib-daeuniverse` versions) and all trimmed packages are absent.
-4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO_BTF=y`.
+4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO=y`, `# CONFIG_KERNEL_DEBUG_INFO_BTF is not set`, and `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024`.
 5. Never automatically log into or flash user routers.

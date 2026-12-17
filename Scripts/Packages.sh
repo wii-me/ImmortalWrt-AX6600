@@ -24,14 +24,14 @@ git clone --depth=1 --single-branch --branch main https://github.com/sirpdboy/lu
 record_ver "luci-app-partexp" "sirpdboy/luci-app-partexp" "luci-app-partexp"
 echo "✅ 已拉取 luci-app-partexp"
 
-# 3. 拉取 daeuniverse/openwrt-packages，仅保留 honk / luci-app-honk / luci-lib-daeuniverse / vmlinux-btf-builtin
+# 3. 拉取 daeuniverse/openwrt-packages，保留 honk / luci-app-honk / luci-lib-daeuniverse / vmlinux-btf
 rm -rf daeuniverse
 git clone --depth=1 https://github.com/daeuniverse/openwrt-packages.git daeuniverse
 # 保留 daeuniverse/.git 以便 luci.mk 为 luci-app-honk / luci-lib-daeuniverse 生成正确版本号
 rm -rf \
 	daeuniverse/dae \
 	daeuniverse/luci-app-dae \
-	daeuniverse/vmlinux-btf \
+	daeuniverse/vmlinux-btf-builtin \
 	daeuniverse/.github \
 	daeuniverse/docs \
 	daeuniverse/keys \
@@ -45,7 +45,85 @@ HONK_VER="${HONK_VER:-0.1.0_beta7}"
 HONK_TAG="${HONK_TAG:-v0.1.0-beta.7}"
 echo "✅ honk 目标版本: ${HONK_VER} (${HONK_TAG})"
 
-# 4. 生成独立的 prepare-honk.sh（避免 Make Build/Prepare 二次展开 $$ 变量）
+# 4. 生成独立的 vmlinux-btf 提取脚本与 Makefile：从真实编译产出的 vmlinux 提取精确原始 BTF，避免内核 uImage.itb 超出 6MiB HLOS 分区
+cat > daeuniverse/vmlinux-btf/gen-btf.sh << 'EOF'
+#!/bin/sh
+set -eu
+LINUX_DIR="$1"
+OUT_FILE="$2"
+KERNEL_BUILD_DIR="$(dirname "$LINUX_DIR")"
+
+VMLINUX=""
+for cand in "$LINUX_DIR/vmlinux" "$LINUX_DIR/vmlinux.debug" "$KERNEL_BUILD_DIR/vmlinux.debug"; do
+  if [ -s "$cand" ]; then
+    VMLINUX="$cand"
+    break
+  fi
+done
+test -n "$VMLINUX"
+
+mkdir -p "$(dirname "$OUT_FILE")"
+pahole --btf_encode_detached="$OUT_FILE" "$VMLINUX"
+test -s "$OUT_FILE"
+MAGIC="$(od -An -tx1 -N2 "$OUT_FILE" | tr -d ' \n')"
+test "$MAGIC" = "9feb"
+ls -lh "$OUT_FILE"
+EOF
+chmod 755 daeuniverse/vmlinux-btf/gen-btf.sh
+
+cat > daeuniverse/vmlinux-btf/Makefile << 'EOF'
+# OpenWrt package: vmlinux-btf (detached BTF generated from compiled kernel vmlinux)
+
+PKG_DIR:=$(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=vmlinux-btf
+PKG_VERSION:=$(LINUX_VERSION)
+PKG_RELEASE:=1
+PKG_LICENSE:=GPL-2.0-only
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
+
+include $(INCLUDE_DIR)/kernel.mk
+include $(INCLUDE_DIR)/package.mk
+
+define Package/vmlinux-btf
+  SECTION:=kernel
+  CATEGORY:=Kernel
+  TITLE:=Detached kernel BTF (vmlinux) for CO-RE eBPF programs
+  URL:=https://github.com/QiuSimons/vmlinux-btf
+  LICENSE:=GPL-2.0-only
+  DEPENDS:=
+  PROVIDES:=@vmlinux-btf
+  EXTRA_DEPENDS:=kernel (=$(LINUX_VERSION)~$(LINUX_VERMAGIC)-r$(LINUX_RELEASE))
+endef
+
+define Package/vmlinux-btf/description
+ Detached BTF blob generated from this build's kernel DWARF info so honk/dae
+ works without inflating uImage.itb past the 6 MiB 0:HLOS partition limit.
+endef
+
+define Build/Prepare
+	mkdir -p $(PKG_BUILD_DIR)
+endef
+
+define Build/Compile
+	sh "$(PKG_DIR)/gen-btf.sh" "$(LINUX_DIR)" "$(PKG_BUILD_DIR)/vmlinux"
+endef
+
+define Package/vmlinux-btf/install
+	$(INSTALL_DIR) $(1)/usr/lib/debug/boot
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/vmlinux $(1)/usr/lib/debug/boot/vmlinux
+	$(LN) vmlinux $(1)/usr/lib/debug/boot/vmlinux-$(LINUX_VERSION)
+	$(INSTALL_DIR) $(1)/usr/share/vmlinux-btf
+	printf '%s\n' "$(PKG_VERSION)" > $(1)/usr/share/vmlinux-btf/version
+endef
+
+$(eval $(call BuildPackage,vmlinux-btf))
+EOF
+echo "✅ 已生成独立 vmlinux-btf 提取脚本与 Makefile"
+
+# 5. 生成独立的 prepare-honk.sh（避免 Make Build/Prepare 二次展开 $$ 变量）
 cat > daeuniverse/honk/prepare-honk.sh << 'EOF'
 #!/bin/sh
 set -eu
@@ -108,7 +186,7 @@ define Package/honk
   LICENSE:=GPL-3.0-only
   DEPENDS:=+libstdcpp +kmod-veth +kmod-sched-core +kmod-sched-bpf \
            +kmod-nft-core +kmod-nft-queue +kmod-nfnetlink-queue \
-           +kmod-nf-conntrack +vmlinux-btf-builtin +v2ray-geoip +v2ray-geosite
+           +kmod-nf-conntrack +vmlinux-btf +v2ray-geoip +v2ray-geosite
 endef
 
 define Package/honk/description

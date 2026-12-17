@@ -130,7 +130,8 @@ jobs:
 
           for SYM in \
             CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02 \
-            CONFIG_KERNEL_DEBUG_INFO_BTF \
+            CONFIG_KERNEL_DEBUG_INFO \
+            CONFIG_TARGET_SQUASHFS_BLOCK_SIZE \
             CONFIG_PACKAGE_fullconenat-sonic \
             CONFIG_PACKAGE_kmod-nft-offload \
             CONFIG_PACKAGE_luci-app-firewall \
@@ -138,7 +139,7 @@ jobs:
             CONFIG_PACKAGE_honk \
             CONFIG_PACKAGE_luci-app-honk \
             CONFIG_PACKAGE_luci-lib-daeuniverse \
-            CONFIG_PACKAGE_vmlinux-btf-builtin \
+            CONFIG_PACKAGE_vmlinux-btf \
             CONFIG_PACKAGE_tailscale \
             CONFIG_PACKAGE_luci-app-tailscale-community \
             CONFIG_PACKAGE_luci-theme-carbon \
@@ -152,11 +153,16 @@ jobs:
             CONFIG_PACKAGE_kmod-veth \
             CONFIG_PACKAGE_kmod-nft-queue \
             CONFIG_PACKAGE_dnsmasq-full; do
-            if ! grep -q "^${SYM}=y" .config; then
-              echo "::error::断言失败: ${SYM} 未入选!"
+            if ! grep -qE "^${SYM}=(y|1024)" .config; then
+              echo "::error::断言失败: ${SYM} 未入选或值不匹配!"
               FAIL=1
             fi
           done
+
+          if grep -q "^CONFIG_KERNEL_DEBUG_INFO_BTF=y" .config || grep -q "^CONFIG_KERNEL_DEBUG_INFO_REDUCED=y" .config; then
+            echo "::error::断言失败: 不应开启内核内嵌 BTF 或精简 DWARF（会导致 HLOS 超过 6MiB 或 BTF 缺失）!"
+            FAIL=1
+          fi
 
           if grep -q "^CONFIG_PACKAGE_kmod-qca-nss-.*=y" .config; then
             echo "::error::断言失败: 发现旧版 NSS 模块残留!"
@@ -290,7 +296,7 @@ jobs:
             ## ImmortalWrt AX6600 开源定制固件 (JDCloud RE-CS-02) — `${{ env.REV }}`
             - **源码上游**: `VIKINGYFY/immortalwrt` (`owrt` @ `${{ env.WRT_HASH }}`, Linux 6.18 LTS + 开源 PPE)
             - **默认主题**: `luci-theme-carbon` + `nlbwmon`（保留 `bootstrap` 兜底）
-            - **内置核心**: Honk (BTF/eBPF) + Tailscale + IPv6 三模开关 + Docker / Dockerman + `partexp` + `athena-led`
+            - **内置核心**: Honk (外置 `vmlinux-btf` / eBPF) + Tailscale + IPv6 三模开关 + Docker / Dockerman + `partexp` + `athena-led`
             - **三频出厂默认**: `2.4G` ch6/HE20、`5.2G` ch36/HE160、`5.8G` ch149/HE80（免 DFS，美区 US）
             - **物理按键**: 小键短按开关 LED 屏，大键长按 3 秒熄屏并重启
             - **默认后台**: `192.168.2.1` / 空密码；刷机前请确认已刷扩容 GPT 分区表（`rootfs` ≥ 256 MB）

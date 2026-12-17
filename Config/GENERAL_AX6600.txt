@@ -4,16 +4,17 @@
 CONFIG_CCACHE=y
 CONFIG_DEVEL=y
 CONFIG_KERNEL_CC_OPTIMIZE_FOR_PERFORMANCE=y
+CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024
 CONFIG_FEED_video=n
 CONFIG_FEED_pon_drivers=n
 CONFIG_FEED_pon_userspace=n
 
-# --- 原生内核 BTF & eBPF（honk / dae 核心依赖，不拉取宿主机冗余 LLVM 工具链）---
+# --- 内核完整 DWARF 调试信息 + eBPF 模块（配合独立外置 vmlinux-btf 包，避免内核镜像超出 6MiB HLOS 分区上限）---
 CONFIG_BPF_TOOLCHAIN_NONE=y
 # CONFIG_BPF_TOOLCHAIN_HOST is not set
 CONFIG_KERNEL_DEBUG_INFO=y
-CONFIG_KERNEL_DEBUG_INFO_BTF=y
 CONFIG_KERNEL_DEBUG_INFO_REDUCED=n
+CONFIG_KERNEL_DEBUG_INFO_BTF=n
 CONFIG_KERNEL_CGROUP_BPF=y
 CONFIG_KERNEL_XDP_SOCKETS=y
 CONFIG_PACKAGE_kmod-sched-bpf=y
@@ -45,7 +46,8 @@ CONFIG_PACKAGE_honk=y
 CONFIG_PACKAGE_luci-app-honk=y
 CONFIG_PACKAGE_luci-lib-daeuniverse=y
 CONFIG_PACKAGE_luci-i18n-daeuniverse-zh-cn=y
-CONFIG_PACKAGE_vmlinux-btf-builtin=y
+CONFIG_PACKAGE_vmlinux-btf=y
+CONFIG_PACKAGE_vmlinux-btf-builtin=n
 CONFIG_PACKAGE_v2ray-geoip=y
 CONFIG_PACKAGE_v2ray-geosite=y
 
