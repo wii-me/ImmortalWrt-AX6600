@@ -18,7 +18,7 @@
 
 > [!WARNING]
 > **刷机与分区扩容红线（刷机前必读）**
-> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；本固件集成 `Docker + Honk + Tailscale + Carbon` 后体积约 **65–85 MB**，**绝对不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
+> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；本固件集成 `Docker + Honk + vmlinux-btf + Tailscale + Carbon` 后体积约 **106 MiB**，**绝对不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
 > - **正确首次刷入顺序**：请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入本仓库的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并提前核对 `sha256sums.txt`。
 > - **Docker 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker `data-root` 设置为该挂载点下的**子目录**（例如 `/mnt/mmcblk0pXX/docker`），切勿直接放在 `/overlay` 中。
 > - **跨机型备份提醒**：若从其他平台（如 MT7981 RAX3000M）迁移过来，**切勿直接还原跨机型完整备份包**，请全新刷机后仅单独迁移 `/etc/honk/config.dae` 等应用配置。
