@@ -19,8 +19,8 @@ When modifying, building, verifying, or auditing firmware and configs for this r
   - `BTN_1` (`gpio71`): short press toggles `athena_led.config.enable` with 1s debounce.
   - `wps` (`gpio72`): holding >= 3s stops `athena_led` for visual feedback and runs `sync && reboot` (short press < 3s ignored).
 - **Required vs Trimmed Packages**:
-  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
-  - Trimmed / forbidden: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-samba4`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
+  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `samba4-server`, `luci-app-samba4`, `wsdd2`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
+  - Trimmed / forbidden: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
 
 ## 3. GitHub Actions CI Rules (`.github/workflows/ImmortalWrt-AX6600.yml`)
 - **Manual / On-Demand Only**: Keep `workflow_dispatch` only (no blind daily `schedule` cron).

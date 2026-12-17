@@ -58,8 +58,8 @@
 - **默认主题**：[mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)（苹果风毛玻璃主题 + `nlbwmon` 首页按设备实时网速，保留 `bootstrap` 兜底）。
 - **Honk 全家桶**：内核保留完整 DWARF，编译期自动通过 `pahole` 提取精确外置 BTF 打包为 `vmlinux-btf`（`/usr/lib/debug/boot/vmlinux`，既不撑爆雅典娜 6 MiB `0:HLOS` 内核分区又能让 `honk` 零误差加载 eBPF）+ `honk`（静态 `musl-full` 预编译封装，禁用 strip 保留 eBPF ELF）+ `luci-app-honk` + `luci-lib-daeuniverse` + `v2ray-geoip`/`geosite` + `@daeuniverse` 源与公钥。
 - **Tailscale & IPv6 三模开关**：`tailscale` + `luci-app-tailscale-community`；集成「全开 / 仅外网 IPv6 / 彻底关闭」三模一键切换与 `honk` AAAA 联动。
-- **Docker 与存储**：`dockerd` + `docker-compose` + `luci-app-dockerman` + `luci-app-partexp`（eMMC 独立分区扩容）+ USB/eMMC 自动挂载 + `luci-app-athena-led`（点阵屏）。
-- **已精简移除**：`OpenClash`、`PassWall` / `PassWall2`、`AdGuard Home`、`Samba4`、`UPnP`、`p910nd` 打印机、`https-dns-proxy`、`sentinel`、`attendedsysupgrade`。
+- **Docker 与存储**：`dockerd` + `docker-compose` + `luci-app-dockerman` + `luci-app-partexp`（eMMC 独立分区扩容）+ Samba4（`samba4-server` + `luci-app-samba4` + `wsdd2`，支持将板载 eMMC 独立分区或 USB 存储共享为局域网 SMB 盘）+ USB/eMMC 自动挂载 + `luci-app-athena-led`（点阵屏）。
+- **已精简移除**：`OpenClash`、`PassWall` / `PassWall2`、`AdGuard Home`、`UPnP`、`p910nd` 打印机、`https-dns-proxy`、`sentinel`、`attendedsysupgrade`。
 
 ---
 
