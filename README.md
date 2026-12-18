@@ -23,6 +23,12 @@
 > - **Docker / Samba4 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker 与 Samba4 数据存放在该独立分区下的目录，切勿直接放在 `/overlay` 中。
 > - **免责声明**：刷机存在变砖、失联等固有风险，请在有线直连、供电稳定及具备 U-Boot/TTL 救砖准备下操作；本项目基于 [MIT 许可证](LICENSE) 按原样提供。
 
+## 界面预览
+
+![ImmortalWrt AX6600 首页概览（Carbon 主题）](docs/images/luci-overview.jpg)
+
+默认内置 `luci-theme-carbon` 主题（支持浅色/暗色模式切换及「简洁 / 专业」双视图）。上图为京东云雅典娜 AX6600 实机开机概览，直观展示默认 `lan1` WAN 口、三频免 DFS 出厂信道（`X--X` / `X+` / `X`）以及 2G 扩容分区下仅占约 `5%` 的系统存储空间。
+
 ---
 
 ## 一、固件特性与默认配置
@@ -92,6 +98,9 @@
 ├── Config/
 │   ├── IPQ60XX-WIFI-YES.txt               # 雅典娜 AX6600 (jdcloud_re-cs-02) 目标平台配置
 │   └── GENERAL_AX6600.txt                 # 核心精简包、BTF/eBPF、Docker、Samba4、Carbon 与 Honk 配置
+├── docs/
+│   └── images/
+│       └── luci-overview.jpg              # Carbon 主题首页状态界面预览图
 ├── Scripts/
 │   ├── Packages.sh                        # 拉取 Carbon、partexp 与 daeuniverse，封装 honk 与 vmlinux-btf
 │   └── Settings.sh                        # 设置 192.168.2.1、三频默认 SSID/信道、2.5G/LAN1 互换、fstrim 与 keep.d
