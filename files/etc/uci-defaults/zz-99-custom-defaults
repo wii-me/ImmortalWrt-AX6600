@@ -28,8 +28,8 @@ if ! uci -q get system.@imm_init[0].ax6600_custom_init >/dev/null 2>&1; then
 	uci commit system
 fi
 
-# 3. 首次初始化 Docker 引擎默认日志轮转（防止容器日志写爆 eMMC）
-if [ ! -f /etc/docker/daemon.json ]; then
+# 3. 首次初始化 Docker 引擎默认日志轮转（防止容器日志写爆 eMMC；仅 docker 版本生效）
+if [ -x /usr/bin/dockerd ] && [ ! -f /etc/docker/daemon.json ]; then
 	mkdir -p /etc/docker
 	cat > /etc/docker/daemon.json << 'EOF_DOCKER'
 {

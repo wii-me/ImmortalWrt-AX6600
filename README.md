@@ -18,8 +18,8 @@
 
 > [!WARNING]
 > **刷机与分区扩容红线（刷机前必读）**
-> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；本固件集成 `Docker + Samba4 + Honk + Tailscale + Carbon` 后体积约 **`113 MiB`**，**绝对不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
-> - **正确刷入顺序**：首次刷入请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入本仓库的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并核对 `sha256sums.txt`。
+> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；每次 Release 均并行提供 **`docker` 版**（约 **`113 MiB`**，含 Docker 容器全家桶）与 **`nodocker` 版**（无 Docker 轻量版，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon），**两者均不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
+> - **正确刷入顺序**：首次刷入请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入对应版本的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并核对 `sha256sums.txt`。
 > - **Docker / Samba4 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker 与 Samba4 数据存放在该独立分区下的目录，切勿直接放在 `/overlay` 中。
 > - **免责声明**：刷机存在变砖、失联等固有风险，请在有线直连、供电稳定及具备 U-Boot/TTL 救砖准备下操作；本项目基于 [MIT 许可证](LICENSE) 按原样提供。
 
@@ -58,6 +58,9 @@
 | **重置针孔**（`reset`） | 保持原厂标准 | 短按重启，长按 ≥ 5 秒恢复出厂设置 |
 
 ### 4. 出厂默认参数与内置组件
+- **双版本并行发布**：每个 Release 同时提供两个同源构建版本（均含 Honk + Tailscale + Carbon + Samba4 + `partexp` + 按键与网口定制）：
+  - **`docker` 版**（`*-ax6600-docker-*`）：额外内置 `dockerd` + `docker-compose` + `luci-app-dockerman`（容器版）。
+  - **`nodocker` 版**（`*-ax6600-nodocker-*`）：移除 Docker 全家桶与容器内核模块，体积与常驻更轻量。
 - **管理后台**：`http://192.168.2.1`，空管理员密码（首次登录后请立即设置强密码与 Wi-Fi 加密密码），主机名 `ImmortalWrt-AX6600`。
 - **默认主题**：[mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)（苹果风毛玻璃主题 + `nlbwmon` 首页按设备实时网速，保留 `bootstrap` 兜底）。
 - **Honk 透明代理**：内置外置 `vmlinux-btf`（兼顾 6 MiB 内核分区限制与完整 eBPF CO-RE 支持）、`honk` + `luci-app-honk` + `v2ray-geoip`/`geosite` + `@daeuniverse` 软件源。
@@ -97,7 +100,9 @@
 │       └── ImmortalWrt-AX6600.yml         # 主云编译工作流（workflow_dispatch，含配置断言与保留最新 3 版 Release）
 ├── Config/
 │   ├── IPQ60XX-WIFI-YES.txt               # 雅典娜 AX6600 (jdcloud_re-cs-02) 目标平台配置
-│   └── GENERAL_AX6600.txt                 # 核心精简包、BTF/eBPF、Docker、Samba4、Carbon 与 Honk 配置
+│   ├── GENERAL_AX6600.txt                 # 双版本共享配置（BTF/eBPF、Samba4、partexp、Carbon 与 Honk）
+│   ├── DOCKER_AX6600.txt                  # docker 版专属配置（dockerd / compose / dockerman）
+│   └── NODOCKER_AX6600.txt                # nodocker 版精简覆盖配置（显式关闭 Docker 组件）
 ├── docs/
 │   └── images/
 │       └── luci-overview.jpg              # Carbon 主题首页状态界面预览图

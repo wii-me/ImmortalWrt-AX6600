@@ -20,18 +20,21 @@ When modifying, building, verifying, or auditing firmware and configs for this r
   - `BTN_1` (`gpio71`): short press toggles `athena_led.config.enable` with 1s debounce.
   - `wps` (`gpio72`): holding >= 3s stops `athena_led` for visual feedback and runs `sync && reboot` (short press < 3s ignored).
 - **Required vs Trimmed Packages**:
-  - Required: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `dockerd`, `docker-compose`, `luci-app-dockerman`, `luci-app-partexp`, `samba4-server`, `luci-app-samba4`, `wsdd2`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
-  - Trimmed / forbidden: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
+  - Shared config (`Config/GENERAL_AX6600.txt`) required in **both** `docker` and `nodocker`: `honk`, `luci-app-honk`, `luci-lib-daeuniverse`, `vmlinux-btf`, `v2ray-geoip`, `v2ray-geosite`, `tailscale`, `luci-app-tailscale-community`, `luci-theme-carbon`, `nlbwmon`, `luci-app-nlbwmon`, `luci-app-partexp`, `samba4-server`, `luci-app-samba4`, `wsdd2`, `luci-app-athena-led`, `fullconenat-sonic`, `dnsmasq-full`, `fstrim`, `zram-swap`.
+  - `docker` variant (`Config/DOCKER_AX6600.txt`) additionally required: `dockerd`, `docker`, `docker-compose`, `tini`, `luci-app-dockerman`, `luci-i18n-dockerman-zh-cn`.
+  - `nodocker` variant (`Config/NODOCKER_AX6600.txt`) additionally forbidden: `dockerd`, `docker`, `docker-compose`, `containerd`, `runc`, `tini`, `luci-app-dockerman`.
+  - Trimmed / forbidden in both variants: `luci-app-openclash`, `luci-app-passwall`, `luci-app-passwall2`, `luci-app-adguardhome`, `luci-app-upnp`, `luci-app-p910nd`, `kmod-usb-printer`, `luci-app-https-dns-proxy`, `kmod-qca-nss-*`.
 
 ## 3. GitHub Actions CI Rules (`.github/workflows/ImmortalWrt-AX6600.yml`)
-- **Manual / On-Demand Only**: Keep `workflow_dispatch` only (no blind daily `schedule` cron).
+- **Manual / On-Demand Only**: Keep `workflow_dispatch` only (with optional `inputs.variants`: `all` [default] / `docker` / `nodocker`; no blind daily `schedule` cron).
+- **Parallel Dual-Variant Release**: `prepare` locks a single upstream SHA and generates a unified `release_tag`, `build` compiles `docker` and `nodocker` in parallel, and `release` publishes all 4 `.bin` images (`*-ax6600-docker-*` and `*-ax6600-nodocker-*`), both `Config` / `manifest` pairs, `version.buildinfo`, and unified `sha256sums.txt` into one Release.
 - **Keep `pahole` & Detached `vmlinux-btf`**: Native `CONFIG_KERNEL_DEBUG_INFO_BTF=y` inflates `uImage.itb` past `jdcloud_re-cs-02`'s 6 MiB `0:HLOS` limit (`7.34 MiB > 6.00 MiB`). Keep `CONFIG_KERNEL_DEBUG_INFO=y`, `CONFIG_KERNEL_DEBUG_INFO_REDUCED=n`, `CONFIG_KERNEL_DEBUG_INFO_BTF=n`, and build detached `/usr/lib/debug/boot/vmlinux` via `pahole --btf_encode_detached` inside `daeuniverse/vmlinux-btf`.
 - **Versioned Releases (Keep Latest 3)**: Releases publish tag `ax6600-<YYYYMMDD_HHMM>-r0-<hash>` including `version.buildinfo` and prune releases/tags older than the latest 3 versions. Always resolve the latest tag dynamically with `gh release list -R wii-me/ImmortalWrt-AX6600 -L 1 --json tagName -q '.[0].tagName'`.
 
 ## 4. Mandatory Post-Build Release Verification
 Before delivering any build:
-1. Download assets to `dist/` and verify `sha256sum -c sha256sums.txt` exits `0`.
-2. Verify `.bin` sizes stay safe for expanded `rootfs` partitions (>= 256 MB).
-3. Parse `*.manifest` and assert all required packages are present (with non-`0` `luci-app-honk` / `luci-lib-daeuniverse` versions) and all trimmed packages are absent.
-4. Confirm `Config-*.txt` contains `CONFIG_KERNEL_DEBUG_INFO=y`, `# CONFIG_KERNEL_DEBUG_INFO_BTF is not set`, and `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024`.
+1. Download assets to `dist/` and verify `sha256sum -c sha256sums.txt` exits `0` across all 4 `.bin` images (both `docker` and `nodocker`).
+2. Verify all `.bin` sizes stay safe for expanded `rootfs` partitions (>= 256 MB).
+3. Parse both `*-docker.manifest` and `*-nodocker.manifest` and assert all shared required packages are present (with non-`0` `luci-app-honk` / `luci-lib-daeuniverse` versions), `docker` packages exist in `docker` and are absent in `nodocker`, and all trimmed packages are absent in both.
+4. Confirm both `Config-ax6600-docker-*.txt` and `Config-ax6600-nodocker-*.txt` contain `CONFIG_KERNEL_DEBUG_INFO=y`, `# CONFIG_KERNEL_DEBUG_INFO_BTF is not set`, and `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024`.
 5. Never automatically log into or flash user routers.

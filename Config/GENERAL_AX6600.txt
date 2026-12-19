@@ -1,4 +1,4 @@
-# ImmortalWrt-AX6600 (JDCloud RE-CS-02) 精简 + Docker + Honk/BTF + Tailscale + Carbon 定制配置
+# ImmortalWrt-AX6600 (JDCloud RE-CS-02) 共享基础配置（docker / nodocker 双版本共用：Honk/BTF + Tailscale + Carbon + Samba4 + partexp）
 
 # --- 基础构建参数与硬件优化（Linux 6.18 DTS 原生管理 ath11k 内存模式）---
 CONFIG_CCACHE=y
@@ -57,16 +57,7 @@ CONFIG_PACKAGE_luci-app-tailscale-community=y
 CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
 CONFIG_PACKAGE_kmod-tun=y
 
-# --- Docker 容器与 eMMC 独立数据分区扩容 / 寿命保护 ---
-CONFIG_PACKAGE_dockerd=y
-CONFIG_PACKAGE_docker=y
-CONFIG_PACKAGE_docker-compose=y
-CONFIG_PACKAGE_tini=y
-CONFIG_PACKAGE_luci-app-dockerman=y
-CONFIG_PACKAGE_luci-i18n-dockerman-zh-cn=y
-CONFIG_PACKAGE_kmod-ikconfig=y
-CONFIG_PACKAGE_kmod-nf-ipvs=y
-CONFIG_PACKAGE_kmod-nft-compat=y
+# --- eMMC 独立数据分区扩容 / Samba4 共享 / 寿命保护（Docker 专属选项见 DOCKER_AX6600.txt）---
 CONFIG_PACKAGE_luci-app-partexp=y
 CONFIG_PACKAGE_block-mount=y
 CONFIG_PACKAGE_automount=y
