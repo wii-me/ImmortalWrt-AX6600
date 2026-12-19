@@ -18,7 +18,7 @@
 
 > [!WARNING]
 > **刷机与分区扩容红线（刷机前必读）**
-> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；每次 Release 均并行提供 **`docker` 版**（约 **`113 MiB`**，含 Docker 容器全家桶）与 **`nodocker` 版**（无 Docker 轻量版，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon），**两者均不能直接刷入未扩容的 60 MB 原厂分区**（会导致溢出变砖）！
+> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；每次 Release 均并行提供 **`docker` 版**（约 **`113 MiB`**，含 Docker 容器全家桶）与 **`nodocker` 版**（约 **`56 MiB`**，无 Docker 轻量版，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon）。**强烈建议在扩容后的分区表（`rootfs ≥ 256 MB`）上刷入**（`docker` 版严禁刷入未扩容的 60 MB 原厂分区，会溢出变砖）。
 > - **正确刷入顺序**：首次刷入请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入对应版本的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并核对 `sha256sums.txt`。
 > - **Docker / Samba4 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker 与 Samba4 数据存放在该独立分区下的目录，切勿直接放在 `/overlay` 中。
 > - **免责声明**：刷机存在变砖、失联等固有风险，请在有线直连、供电稳定及具备 U-Boot/TTL 救砖准备下操作；本项目基于 [MIT 许可证](LICENSE) 按原样提供。
