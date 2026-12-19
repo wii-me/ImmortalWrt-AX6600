@@ -428,9 +428,9 @@ jobs:
           body: |
             ## ImmortalWrt AX6600 开源定制固件 (JDCloud RE-CS-02) — `${{ needs.prepare.outputs.rev }}`
             - **源码上游**: `VIKINGYFY/immortalwrt` (`owrt` @ `${{ needs.prepare.outputs.wrt_hash }}`, Linux 6.18 LTS + 开源 PPE)
-            - **双版本发布**:
-              - **`docker` 版**（`*-ax6600-docker-*`）：含 Docker / Dockerman / Compose 全家桶 + Samba4 + `partexp` + Honk + Tailscale + Carbon
-              - **`nodocker` 版**（`*-ax6600-nodocker-*`）：无 Docker 轻量版，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + 按键/网口定制
+            - **双版本发布（统一命名）**:
+              - **有 Docker 版**（`immortalwrt-ax6600-docker-*.bin`）：含 Docker / Dockerman / Compose 全家桶 + Samba4 + `partexp` + Honk + Tailscale + Carbon
+              - **无 Docker 版**（`immortalwrt-ax6600-nodocker-*.bin`）：不含 Docker，更轻量，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + 按键/网口定制
             - **默认主题**: `luci-theme-carbon` + `nlbwmon`（保留 `bootstrap` 兜底）
             - **三频出厂默认**: `2.4G` `X--X` (ch6/HE20)、`5.2G` `X+` (ch36/HE160)、`5.8G` `X` (ch149/HE80)，默认无密码、美区 US
             - **默认网口**: 2.5G 口 (`wan`) 已改为 LAN 口，第 1 个千兆口 (`lan1`) 已改为默认 WAN 口

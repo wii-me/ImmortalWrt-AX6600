@@ -4,24 +4,24 @@
 
 ---
 
-## 2026-12-20 — `ax6600-20261220_0401-r0-beb809b`（首个 `docker` + `nodocker` 双版本并行发布）
+## 2026-12-20 — `ax6600-20261220_0401-r0-beb809b`（首个「有 Docker 版 / 无 Docker 版」双版本并行发布）
 
 - **Release Tag**：`ax6600-20261220_0401-r0-beb809b`
 - **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `beb809b`（同 `r0-beb809b`，新增首次双版本并行构建架构 + 出厂解除 SSH 网卡硬绑定）
 - **CI 构建**：Workflow Run `#50533139003`（`prepare` `5s` + `build (docker)` `31m16s` / `build (nodocker)` `33m29s` 并行 + `release` `27s`）
 
 ### 双版本固件清单
-| 变体 | 类型 | 文件名 | 大小 | SHA256 |
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
 | :---: | :---: | :--- | :---: | :--- |
-| **`docker`** | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_0401-squashfs-factory.bin` | `113.39 MiB` | `e6e041920f8537de178487e34dd6664990df0e518c002b00ccb254ed16ec22ee` |
-| **`docker`** | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_0401-squashfs-sysupgrade.bin` | `113.10 MiB` | `75c00c63cf189dcf37fd638a26f3c38f27fbdca156f5deaaa4c26f467cb81743` |
-| **`nodocker`** | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_0401-squashfs-factory.bin` | `55.78 MiB` | `99a6b351d2f7741158b3c798f79bdd139dc107445a4b68824beb1245c7eda62c` |
-| **`nodocker`** | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_0401-squashfs-sysupgrade.bin` | `55.46 MiB` | `95bd4804c68380f8c227b2413eb6fc2394d80c9988ba4c0eac9d5e653252084c` |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_0401-squashfs-factory.bin` | `113.39 MiB` | `e6e041920f8537de178487e34dd6664990df0e518c002b00ccb254ed16ec22ee` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_0401-squashfs-sysupgrade.bin` | `113.10 MiB` | `75c00c63cf189dcf37fd638a26f3c38f27fbdca156f5deaaa4c26f467cb81743` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_0401-squashfs-factory.bin` | `55.78 MiB` | `99a6b351d2f7741158b3c798f79bdd139dc107445a4b68824beb1245c7eda62c` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_0401-squashfs-sysupgrade.bin` | `55.46 MiB` | `95bd4804c68380f8c227b2413eb6fc2394d80c9988ba4c0eac9d5e653252084c` |
 
 ### 本次亮点
-- **新增 `nodocker` 轻量版（立减约 `57.6 MiB`）**：完整保留 Samba4 局域网共享、`partexp` 分区扩容、Honk（外置 `vmlinux-btf`）、Tailscale、Carbon 主题、三频免 DFS 默认信道、2.5G/LAN1 网口互换与物理按键定制，仅精简移除 `dockerd` / `docker` / `docker-compose` / `containerd` / `runc` / `tini` / `luci-app-dockerman`（`410` → `373` 个包，体积从 `113.10 MiB` 降至 `55.46 MiB`）。
+- **新增无 Docker 版（`nodocker`，立减约 `57.6 MiB`）**：完整保留 Samba4 局域网共享、`partexp` 分区扩容、Honk（外置 `vmlinux-btf`）、Tailscale、Carbon 主题、三频免 DFS 默认信道、2.5G/LAN1 网口互换与物理按键定制，仅精简移除 `dockerd` / `docker` / `docker-compose` / `containerd` / `runc` / `tini` / `luci-app-dockerman`（`410` → `373` 个包，体积从 `113.10 MiB` 降至 `55.46 MiB`）。
 - **出厂解除 SSH 网卡硬绑定**：首次刷机自动清理 `dropbear` 默认 `DirectInterface='lan'`，配完 Tailscale 即可直接 SSH 访问（保留配置升级不覆盖现有设置）。
-- **CI 升级**：全链路 GitHub Actions 升级至原生 Node 24，并支持 `docker` / `nodocker` 同源锁 SHA 并行编译与统一校验发布。
+- **CI 升级**：全链路 GitHub Actions 升级至原生 Node 24，并固定后续所有自动构建统一产出 **有 Docker 版**（`-docker-`）与 **无 Docker 版**（`-nodocker-`）。
 
 ### 内置核心组件版本（两版共享）
 - **Kernel**：`6.18.67~ebabf6a377f8b015e3ffbcb588591c28-r1` + **Detached BTF**：`vmlinux-btf` `6.18.67-r1`
@@ -30,7 +30,7 @@
 - **Honk 全家桶**：`honk` `0.1.0_beta7-r1` + `luci-app-honk` `26.329.50963~2feceac` + `luci-lib-daeuniverse` `26.329.50963~2feceac`
 - **Tailscale & 存储**：`tailscale` `1.106.4-r1` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `1.0-r20260610`
 - **网络与防火墙**：`firewall4` `2026.11.08~3722eadc-r7` + `odhcpd-ipv6only` `2026.12.18~751c0aeb-r1` + `qca-ppe-qos` `20261218-r1`
-- **仅 `docker` 版额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.349.10252~5ee584a`
+- **仅有 Docker 版额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.349.10252~5ee584a`
 
 ---
 
