@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-12-20 — `ax6600-20261220_2131-r0-4eb6bce`
+
+- **Release Tag**：`ax6600-20261220_2131-r0-4eb6bce`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `4eb6bce`（对比 `beb809b` 新增 `5` 个提交）
+- **CI 构建**：Workflow Run `#50631651323`（`prepare` `3s` + `build (docker)` `26m33s` / `build (nodocker)` `29m18s` 并行 + `release` `27s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_2131-squashfs-factory.bin` | `113.39 MiB`（`118,896,474` 字节） | `af954ce01186a5a66260566868c0798801d205f220ff856e357b5fc842672325` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261220_2131-squashfs-sysupgrade.bin` | `113.10 MiB`（`118,589,712` 字节） | `219219f869e9d6198eede3db7bd011b2a08604592fbb3eefb0e32d2f668257c6` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_2131-squashfs-factory.bin` | `55.78 MiB`（`58,492,028` 字节） | `834db4fba70973ed710b98f2fb160efc9bafd0352a521f40f246f9fe466ba7bb` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261220_2131-squashfs-sysupgrade.bin` | `55.46 MiB`（`58,153,232` 字节） | `edf3bca49d5cb659d7c8bd47a4e65c361b8daa49a30efe82c5efdc3586851c8d` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **存储自动挂载交由 `block-mount` 并保留 `fstab`（`ff1f5e9`）**：`automount` 更新至 `20261220-r1`，移除冲突的 `15-automount` 热插拔脚本与 `system.imm_init` 依赖，仅在初次无 `/etc/config/fstab` 时生成匿名挂载策略，配合 `partexp` 与 Samba4 外接/eMMC 共享时不再覆盖用户现有 `fstab`。
+- **高通平台 CPU / SoC / Wi-Fi 温度读取修正（`f66a6f1`）**：`autocore` 更新至 `20261220-r3`，按 `sysfs` `thermal_zone` 类型与优先级识别 `CPU` / `SoC` / `WiFi` 传感器（避免高通 `thermal_zone0` 被 NSS 占用导致温度读取异常），并遍历 `cpufreq/policy*` 读取实时频率。
+- **CPU 调频策略校验与配置保留（`4eb6bce`）**：`cpufreq` 更新至 `20261220-r1`，按各策略实际支持的调频器与硬件频率范围初始化并校验上下限，同时将 `/etc/config/cpufreq` 纳入 `conffiles` 以便保留配置升级。
+- **上游无用包清理（`49de57e`、`7d20ced`）**：移除未使用的 `default-settings`（本固件首个启动脚本已自带独立初始化保护）；同步 RTL9303 驱动修复。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.67~ebabf6a377f8b015e3ffbcb588591c28-r1`（有 Docker 版）/ `6.18.67~c288e3a00a984af4c59b1c249c73af96-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.67-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.67.7.2-r81`
+- **默认主题与统计**：`luci-theme-carbon` `1.2.4-r1`（`dd8498e`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta7-r1` + `luci-app-honk` `26.329.50963~2feceac` + `luci-lib-daeuniverse` `26.329.50963~2feceac`
+- **Tailscale & 存储**：`tailscale` `1.106.4-r1` + `luci-app-tailscale-community` `26.349.10252~5ee584a` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `1.0-r20260610`
+- **系统与网络组件**：`automount` `20261220-r1` + `autocore` `20261220-r3` + `cpufreq` `20261220-r1` + `firewall4` `2026.11.08~3722eadc-r7` + `odhcpd-ipv6only` `2026.12.18~751c0aeb-r1` + `qca-ppe-qos` `20261218-r1`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.349.10252~5ee584a`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-20 — `ax6600-20261220_0401-r0-beb809b`（首个「有 Docker 版 / 无 Docker 版」双版本并行发布）
 
 - **Release Tag**：`ax6600-20261220_0401-r0-beb809b`
