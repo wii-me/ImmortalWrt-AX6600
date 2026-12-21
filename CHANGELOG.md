@@ -4,6 +4,42 @@
 
 ---
 
+## 2026-12-21 — `ax6600-20261221_2131-r0-97016a2`
+
+- **Release Tag**：`ax6600-20261221_2131-r0-97016a2`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `97016a2`（对比 `4eb6bce` 新增 `27` 个提交）
+- **CI 构建**：Workflow Run `#50811721967`（`prepare` `3s` + `build (docker)` `28m42s` / `build (nodocker)` `36m42s` 并行 + `release` `31s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261221_2131-squashfs-factory.bin` | `113.39 MiB`（`118,901,850` 字节） | `59e6acfad1a2027ce7738a2b85433b5fbdec18c40ec21b47a25660c66565c2f6` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261221_2131-squashfs-sysupgrade.bin` | `113.10 MiB`（`118,589,712` 字节） | `fb1dd00f6313b7e620cab459906afb1a1fe7fa2f561f068e50df227d8eda9199` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261221_2131-squashfs-factory.bin` | `55.79 MiB`（`58,499,212` 字节） | `323dec91e201784eb818d274d3c159423ba5f8bda8eac7fdd64bfb2756853b00` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261221_2131-squashfs-sysupgrade.bin` | `55.46 MiB`（`58,153,232` 字节） | `5b666aff54c94d4b67e13f577d4b6fbebc76ccce5fdbc73c13f51bd316704deb` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **Qualcomm AX EDMA 内存序修复（`8883e10`）**：`qca_edma.c` 使用 release / acquire 内存序发布 EDMA 回调，消除多核并发场景下的回调可见性竞态。
+- **AX PPE 转发、VLAN 与 QoS 多项修复（`c6855e0`、`472b5bd`、`666c304`、`cf4030e`、`b8c15b5`）**：
+  - 修复 AX PPE CPU 上送路径中 VLAN 标签丢失问题（`qca_ppe_vlan.c`）；
+  - 有效 MTU 变化时自动失效已整形的 PPE 流表（`qca_ppe_flow_offload.c`），防止 MTU 变更后分片/转发异常；
+  - 替换 qdisc 时清理陈旧的 PPE RED / GRED 句柄（`qca_ppe_scheduler.c`）；
+  - `qca-ppe-qos` 升级至 `20261220-r1`，支持解析命名与堆叠式 WAN VLAN 接口，并新增 QCA8K 交换芯片服务/客户双层 VLAN PPE 硬件卸载与桥接读保护（`b7048b1`、`22edbcb`）。
+- **`ath11k` 无线驱动 4 项稳定性补丁（`f2b00ee`、`0a5b082`、`e5cb0c5`、`d6ce793`）**：`kmod-ath11k` 升级至 `6.18.67.7.2-r83`，在 CE 清理前停止 RX 重试、在固件恢复获取射频锁前取消扫描超时工作队列（避免死锁）、在 RCU 宽限期前取消发布对端 STA（消除并发释放竞态）并限制 WMI 扫描信道列表长度至固件缓冲区上限。
+- **Flowtable 路由桥接 PVID 匹配与 pstore 轮转（`3e003ba`、`64f40ab`）**：修复 nftables / `xt_FLOWOFFLOAD` 路由流表对未标记桥接 PVID 的 VLAN 键匹配；轮转 AX `pstore` 崩溃归档时不再丢弃历史崩溃现场。
+- **主题同步更新**：`luci-theme-carbon` 自动拉取最新 `1.2.5-r1`（`26b4de7`）。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.67~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.67~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.67-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.67.7.2-r83`
+- **默认主题与统计**：`luci-theme-carbon` `1.2.5-r1`（`26b4de7`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta7-r1` + `luci-app-honk` `26.329.50963~2feceac` + `luci-lib-daeuniverse` `26.329.50963~2feceac`
+- **Tailscale & 存储**：`tailscale` `1.106.4-r1` + `luci-app-tailscale-community` `26.349.10252~5ee584a` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `1.0-r20260610`
+- **系统与网络组件**：`qca-ppe-qos` `20261220-r1` + `firewall4` `2026.11.08~3722eadc-r7` + `odhcpd-ipv6only` `2026.12.18~751c0aeb-r1` + `automount` `20261220-r1` + `autocore` `20261220-r3` + `cpufreq` `20261220-r1`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.349.10252~5ee584a`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-20 — `ax6600-20261220_2131-r0-4eb6bce`
 
 - **Release Tag**：`ax6600-20261220_2131-r0-4eb6bce`
