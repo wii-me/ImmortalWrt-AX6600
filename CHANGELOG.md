@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-12-24 — `ax6600-20261224_2131-r0-0205d97`
+
+- **Release Tag**：`ax6600-20261224_2131-r0-0205d97`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `0205d97`（合并 OpenWrt 主线至 `717aa637c7f`，对比 `97016a2` 新增 `331` 个提交）
+- **CI 构建**：Workflow Run `#51595300934`（`prepare` `5s` + `build (docker)` `58m54s` / `build (nodocker)` `49m31s` 并行 + `release` `1m14s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261224_2131-squashfs-factory.bin` | `117.36 MiB`（`123,059,374` 字节） | `b7f72380f40cc6fa77129d609d39df2355be457a960e3f44a033f705f799137b` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261224_2131-squashfs-sysupgrade.bin` | `117.04 MiB`（`122,726,672` 字节） | `bcd64bacd3a8f002fa75d0cd19ae42b6961d614fe5841c8b9e6fa47a8892349a` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261224_2131-squashfs-factory.bin` | `59.76 MiB`（`62,659,132` 字节） | `ff255df7d253aef59ec07e080e245d8ed095847055ea39f5bf972311ec27919c` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261224_2131-squashfs-sysupgrade.bin` | `59.46 MiB`（`62,351,632` 字节） | `e71b7ac71a6490556f0966642194949dd3a630e8e1d3c5238b84a2fa6ade741e` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **Linux 内核升级至 `6.18.68` & 外置 BTF 同步**：内核与 `vmlinux-btf` 同步升级至 `6.18.68-r1`（保持 `CONFIG_KERNEL_DEBUG_INFO_BTF=n` + `pahole` 外置 BTF，确保安全放进 6 MiB HLOS 分区），并合入 Netfilter Flowtable 清理竞态修复（`e8dd3e1`）。
+- **QCA8081 端口修复与 IPQ60xx PPE / EDMA 优化**：合入 QCA8081 端口出向异常修复（`4aa9595`）、IPQ60xx port 5 UNIPHY1 SGMII 时钟保持（`0a128f4`），以及 `qca_ppe` / `qca_edma` 硬件 GSO 切片、整形下行聚合帧链表与独立口 L3/PPPoE 转发等多项改进（`5a8ea31`、`b29392a`、`7a17c6a`、`3384133`、`9777f6a`），并重构统一 QualcommAX 补丁序列。
+- **PPE QoS 全面升级**：`qca-ppe-qos`（`20261224-r4`）与 `luci-app-qca-ppe-qos`（`20261224-r5`）支持独立 Wi-Fi 策略、AX 硬件整形与实时状态展示。
+- **安全与基础网络组件升级**：`dropbear` 升级至 `2026.95-r2`（新增 ECC P-521 曲线支持）、`ca-certificates` 升级至 `20261130-r1`、`dnsmasq-full` 升级至 `2.93-r28`（修复重载返回值与回环解析），并包含 `hostapd` 关联清理与 `glibc`（`release/2.44/master`）更新。
+- **内置应用同步焕新**：自动拉取 `honk` `0.1.0_beta8-r1`（`cfed668`）、`tailscale` `1.106.5-r1`（`d350e7c`）与 `luci-theme-carbon` `1.2.5-r1`（`00c9b01`）。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.68~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.68~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.68-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.68.7.2-r85`
+- **默认主题与统计**：`luci-theme-carbon` `1.2.5-r1`（`00c9b01`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta8-r1` + `luci-app-honk` `26.358.03613~cfed668` + `luci-lib-daeuniverse` `26.358.03613~cfed668`
+- **Tailscale & 存储**：`tailscale` `1.106.5-r1` + `luci-app-tailscale-community` `26.358.33286~d350e7c` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `1.0-r20260610`
+- **系统与网络组件**：`qca-ppe-qos` `20261224-r4` + `luci-app-qca-ppe-qos` `20261224-r5` + `dropbear` `2026.95-r2` + `dnsmasq-full` `2.93-r28` + `ca-certificates` `20261130-r1` + `firewall4` `2026.11.08~3722eadc-r7` + `odhcpd-ipv6only` `2026.12.18~751c0aeb-r1`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.358.33286~d350e7c`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-21 — `ax6600-20261221_2131-r0-97016a2`
 
 - **Release Tag**：`ax6600-20261221_2131-r0-97016a2`
