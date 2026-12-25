@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-12-25 — `ax6600-20261225_2131-r0-810e8ba`
+
+- **Release Tag**：`ax6600-20261225_2131-r0-810e8ba`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `810e8ba`（对比 `0205d97` 新增 `24` 个提交）
+- **CI 构建**：Workflow Run `#51792764755`（`prepare` `3s` + `build (docker)` `24m29s` / `build (nodocker)` `29m13s` 并行 + `release` `35s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261225_2131-squashfs-factory.bin` | `117.35 MiB`（`123,054,930` 字节） | `d494c1685c89c67d0a05ba5968263cc2e156e341c4fc39a1f7f2decb68b3681d` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261225_2131-squashfs-sysupgrade.bin` | `117.04 MiB`（`122,726,672` 字节） | `2f7a422d6c35b52cf6d0c7eb8b55f3fdb0e16a83a9b4dd810896060a72b15a84` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261225_2131-squashfs-factory.bin` | `59.76 MiB`（`62,659,744` 字节） | `5bde94cdcb693e516ab431a66c77a5be7ddac8f8606f2177e304ddbcc1f97932` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261225_2131-squashfs-sysupgrade.bin` | `59.46 MiB`（`62,351,632` 字节） | `cc9ebcd8c87521f62b23c0f7e8f869f8cc91288a0106240f959c74097081ecb7` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **IPQ6018 / `ath11k` 国家码与多射频隔离修复（`31ac931`、`b7b1956`、`c58511b`、`2326109`、`0c9c66b`、`fe623cd`、`5dab4cf`）**：`kmod-ath11k` 升级至 `6.18.68.7.2-r90`、`wifi-scripts` 升级至 `1.0-r33`：
+  - 恢复未编入 `ath.ko` 时的 `ATH_USER_REGD` 支持，确保 IPQ6018 集成无线固件能够正常接收并应用国家码提示（如 `US`）；
+  - 按 `wiphy` 与多射频索引作用域发送 `hostapd`/国家码及发射功率配置，更改某频段功率或国家码不会误重置同芯片其他射频，国家码切换后自动清理失效 AP。
+- **Firewall4 + SONiC FullCone 原子规则修复（`8a58416`、`c440dcc`）**：`firewall4` 升级至 `2026.11.08~3722eadc-r9`，`fullconenat-sonic`（`20261224-r1`）将默认初始化脚本迁至后端包体，并将 `fw4` FullCone 规则改为原子应用。
+- **雅典娜 LED、CPU 调频与温度汇报优化（`29fe7a0`、`210c0cf`、`79030ec`）**：`luci-app-athena-led` 升级至 `20261224-r2`，完善首次安装初始化与参数校验；`autocore`（`20261224-r1`）与 `cpufreq`（`20261224-r2`）简化 CPU/温度汇报并拦截冲突的共享调频器配置。
+- **主题与 Honk LuCI 更新**：`luci-theme-carbon` 升级至 `1.2.6-r1`（`fb6436c`），`luci-app-honk` / `luci-lib-daeuniverse` 同步至 `26.358.65972~e28378f`。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.68~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.68~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.68-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.68.7.2-r90` + `wifi-scripts` `1.0-r33`
+- **默认主题与统计**：`luci-theme-carbon` `1.2.6-r1`（`fb6436c`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta8-r1` + `luci-app-honk` `26.358.65972~e28378f` + `luci-lib-daeuniverse` `26.358.65972~e28378f`
+- **Tailscale & 存储**：`tailscale` `1.106.5-r1` + `luci-app-tailscale-community` `26.358.33286~d350e7c` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `20261224-r2`
+- **系统与网络组件**：`firewall4` `2026.11.08~3722eadc-r9` + `fullconenat-sonic` `20261224-r1` + `luci-app-fullconenat-sonic` `20261224-r2` + `autocore` `20261224-r1` + `cpufreq` `20261224-r2`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.358.33286~d350e7c`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-24 — `ax6600-20261224_2131-r0-0205d97`
 
 - **Release Tag**：`ax6600-20261224_2131-r0-0205d97`
