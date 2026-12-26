@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-12-26 — `ax6600-20261226_2131-r0-d71651a`
+
+- **Release Tag**：`ax6600-20261226_2131-r0-d71651a`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `d71651a`（对比 `810e8ba` 新增 `14` 个提交）
+- **CI 构建**：Workflow Run `#51954751027`（`prepare` `3s` + `build (docker)` `30m5s` / `build (nodocker)` `31m21s` 并行 + `release` `40s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261226_2131-squashfs-factory.bin` | `117.35 MiB`（`123,055,370` 字节） | `93cdfb316e4dddb8f0eb4773449edf813ae9f58615ad9eaeb9713dc768bc4187` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261226_2131-squashfs-sysupgrade.bin` | `117.04 MiB`（`122,726,672` 字节） | `3e68dcc05df33bbbed3a33059475f88110e61f70fa9df9e378e13ea58d8da4cc` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261226_2131-squashfs-factory.bin` | `59.76 MiB`（`62,661,664` 字节） | `54f3832ce1ff47f20064540006f787616fb56f3e9455b72f5ace48d2eb0b43a1` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261226_2131-squashfs-sysupgrade.bin` | `59.46 MiB`（`62,351,632` 字节） | `42342ad9714e06dc6cdb8edaae71bf6865c9af534d5e79824771930cce309f83` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **JDCloud RE-CS-02 QCA8075 PHY Package MDIO 基地址修复（`254ac74`）**：修正 `target/linux/qualcommax/dts/ipq6010-re-cs.dtsi` 中 `ethernet-phy-package` 节点地址（`0` → `24`、`reg = <24>`），精准匹配覆盖 PHY `24..27` 的 MDIO 物理地址。
+- **Qualcomm AX / IPQ60xx 设备树与校准源同步（`8a4e9b8`、`d2f83a2`）**：同步更新 `ipq60xx` 校准偏移与 Qualcomm AX MAC 别名/NVMEM 引用规范（JDCloud RE-CS-02 无线校准源与 MAC 偏移保持不变）。
+- **主题同步更新**：自动拉取 `luci-theme-carbon` `1.2.6-r1`（`987f016`）。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.68~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.68~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.68-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.68.7.2-r90`
+- **默认主题与统计**：`luci-theme-carbon` `1.2.6-r1`（`987f016`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta8-r1` + `luci-app-honk` `26.358.65972~e28378f` + `luci-lib-daeuniverse` `26.358.65972~e28378f`
+- **Tailscale & 存储**：`tailscale` `1.106.5-r1` + `luci-app-tailscale-community` `26.358.33286~d350e7c` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `20261224-r2`
+- **系统与网络组件**：`firewall4` `2026.11.08~3722eadc-r9` + `fullconenat-sonic` `20261224-r1` + `luci-app-fullconenat-sonic` `20261224-r2`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.358.33286~d350e7c`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-25 — `ax6600-20261225_2131-r0-810e8ba`
 
 - **Release Tag**：`ax6600-20261225_2131-r0-810e8ba`
