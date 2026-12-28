@@ -57,4 +57,9 @@ if [ -f /etc/apk/repositories.d/distfeeds.list ]; then
 	sed -i '/^[[:space:]]*[^#].*\/video\/packages\.adb/s/^/# /' /etc/apk/repositories.d/distfeeds.list
 fi
 
+# 5. 确保 usb-fan-ctrl 服务已注册开机自启（默认 enabled='0' 仅注册 procd 重载触发器，不切断 USB 供电）
+if [ -x /etc/init.d/usb-fan-ctrl ]; then
+	/etc/init.d/usb-fan-ctrl enable 2>/dev/null || true
+fi
+
 exit 0

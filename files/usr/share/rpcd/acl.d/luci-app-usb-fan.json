@@ -1,0 +1,41 @@
+{
+	"luci-app-usb-fan": {
+		"description": "Grant access to USB fan thermal control",
+		"read": {
+			"file": {
+				"/usr/bin/usb-fan-ctrl": [
+					"exec"
+				],
+				"/etc/init.d/usb-fan-ctrl": [
+					"exec"
+				]
+			},
+			"ubus": {
+				"file": [
+					"exec"
+				]
+			},
+			"uci": [
+				"usb-fan"
+			]
+		},
+		"write": {
+			"file": {
+				"/usr/bin/usb-fan-ctrl": [
+					"exec"
+				],
+				"/etc/init.d/usb-fan-ctrl": [
+					"exec"
+				]
+			},
+			"ubus": {
+				"file": [
+					"exec"
+				]
+			},
+			"uci": [
+				"usb-fan"
+			]
+		}
+	}
+}

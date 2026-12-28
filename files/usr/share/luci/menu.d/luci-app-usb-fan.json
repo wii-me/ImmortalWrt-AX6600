@@ -1,0 +1,15 @@
+{
+	"admin/control/usb-fan": {
+		"title": "USB 散热风扇",
+		"order": 62,
+		"action": {
+			"type": "view",
+			"path": "system/usb-fan"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-usb-fan"
+			]
+		}
+	}
+}

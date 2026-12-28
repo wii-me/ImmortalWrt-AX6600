@@ -132,6 +132,8 @@ jobs:
             cp -a "$GITHUB_WORKSPACE/files/." "$GITHUB_WORKSPACE/wrt/files/"
             chmod 755 \
               "$GITHUB_WORKSPACE/wrt/files/usr/bin/ipv6-switch" \
+              "$GITHUB_WORKSPACE/wrt/files/usr/bin/usb-fan-ctrl" \
+              "$GITHUB_WORKSPACE/wrt/files/etc/init.d/usb-fan-ctrl" \
               "$GITHUB_WORKSPACE/wrt/files/etc/uci-defaults/zz-99-custom-defaults" \
               "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/BTN_1" \
               "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/wps" 2>/dev/null || true
@@ -439,7 +441,8 @@ jobs:
               - **有 Docker 版**（`immortalwrt-ax6600-docker-*.bin`）：含 Docker / Dockerman / Compose 全家桶 + Samba4 + `partexp` + Honk + Tailscale + Carbon
               - **无 Docker 版**（`immortalwrt-ax6600-nodocker-*.bin`）：不含 Docker，更轻量，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + 按键/网口定制
             - **默认主题**: `luci-theme-carbon` + `nlbwmon`（保留 `bootstrap` 兜底）
-            - **三频出厂默认**: `2.4G` `X--X` (ch6/HE20)、`5.2G` `X+` (ch36/HE160)、`5.8G` `X` (ch149/HE80)，默认无密码、美区 US
+            - **三频出厂默认**: `2.4G` `X--X` (ch6/HE20)、`5.2G` `X` (ch36/HE160)、`5.8G` `X-` (ch149/HE80)，默认无密码、美区 US
+            - **USB 散热风扇温控**: 内置「管控 → USB 散热风扇」（基于板载 USB 5V `GPIO 22` 开关，支持自动控制 / 强制开 / 强制关、上下限温度与生效时段；出厂默认关闭不误伤 U 盘）
             - **默认网口**: 2.5G 口 (`wan`) 已改为 LAN 口，第 1 个千兆口 (`lan1`) 已改为默认 WAN 口
             - **物理按键**: 小键短按开关 LED 屏，大键长按 3 秒熄屏并重启
             - **默认后台**: `192.168.2.1` / 空密码；刷机前请确认已刷扩容 GPT 分区表（`rootfs` ≥ 256 MB）

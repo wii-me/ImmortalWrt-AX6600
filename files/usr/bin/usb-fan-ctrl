@@ -1,0 +1,275 @@
+#!/bin/sh
+set -u
+
+USB_DEV="8a00000.usb"
+USB_DRV="/sys/bus/platform/drivers/dwc3-qcom"
+REG_STATE="/sys/class/regulator/regulator.2/state"
+
+log_msg() {
+	logger -t usb-fan-ctrl "$*"
+}
+
+fmt_c() {
+	awk -v v="${1:-0}" 'BEGIN{printf "%.1f", v/1000}'
+}
+
+parse_hhmm() {
+	awk -v s="$1" 'BEGIN{
+		if (s == "24:00") { print 1440; exit 0 }
+		if (s ~ /^([01][0-9]|2[0-3]):[0-5][0-9]$/) {
+			split(s, a, ":")
+			print (a[1] + 0) * 60 + (a[2] + 0)
+			exit 0
+		}
+		print -1
+	}'
+}
+
+load_cfg() {
+	CFG_ENABLED=$(uci -q get usb-fan.general.enabled 2>/dev/null || echo 0)
+	CFG_MODE=$(uci -q get usb-fan.general.mode 2>/dev/null || echo auto)
+	case "$CFG_MODE" in
+		auto|force_on|force_off) ;;
+		*) CFG_MODE="auto" ;;
+	esac
+	CFG_ON=$(uci -q get usb-fan.general.on_temp 2>/dev/null || echo 70)
+	CFG_OFF=$(uci -q get usb-fan.general.off_temp 2>/dev/null || echo 55)
+	CFG_INTERVAL=$(uci -q get usb-fan.general.interval 2>/dev/null || echo 30)
+	CFG_SCHED=$(uci -q get usb-fan.general.schedule_enabled 2>/dev/null || echo 0)
+	CFG_START=$(uci -q get usb-fan.general.start_time 2>/dev/null || echo "08:00")
+	CFG_END=$(uci -q get usb-fan.general.end_time 2>/dev/null || echo "23:00")
+
+	case "$CFG_ON" in ''|*[!0-9]*) CFG_ON=70 ;; esac
+	case "$CFG_OFF" in ''|*[!0-9]*) CFG_OFF=55 ;; esac
+	case "$CFG_INTERVAL" in ''|*[!0-9]*) CFG_INTERVAL=30 ;; esac
+	[ "$CFG_INTERVAL" -lt 5 ] && CFG_INTERVAL=5
+	[ "$CFG_ON" -le "$CFG_OFF" ] && CFG_ON=$((CFG_OFF + 5))
+
+	ON_TEMP=$((CFG_ON * 1000))
+	OFF_TEMP=$((CFG_OFF * 1000))
+}
+
+in_active_window() {
+	[ "$CFG_SCHED" = "1" ] || return 0
+	s_min=$(parse_hhmm "$CFG_START")
+	e_min=$(parse_hhmm "$CFG_END")
+	[ "$s_min" -lt 0 ] || [ "$e_min" -lt 0 ] && return 0
+	[ "$s_min" -eq "$e_min" ] && return 0
+	n_min=$(date '+%H %M' | awk '{print ($1 + 0) * 60 + ($2 + 0)}')
+	if [ "$s_min" -lt "$e_min" ]; then
+		[ "$n_min" -ge "$s_min" ] && [ "$n_min" -lt "$e_min" ]
+	else
+		[ "$n_min" -ge "$s_min" ] || [ "$n_min" -lt "$e_min" ]
+	fi
+}
+
+read_sensors() {
+	max_mc=0
+	max_src="unknown"
+	sensors_json=""
+	sep=""
+
+	for z in /sys/class/thermal/thermal_zone*; do
+		[ -r "$z/type" ] && [ -r "$z/temp" ] || continue
+		t=$(cat "$z/type" 2>/dev/null || true)
+		case "$t" in
+			cpu-thermal|wcss-phya0-thermal|wcss-phya1-thermal)
+				v=$(cat "$z/temp" 2>/dev/null || true)
+				case "$v" in ''|*[!0-9]*) continue ;; esac
+				if [ "$v" -gt "$max_mc" ]; then
+					max_mc="$v"
+					max_src="$t"
+				fi
+				tc=$(fmt_c "$v")
+				sensors_json="${sensors_json}${sep}{\"name\":\"${t}\",\"temp\":${tc}}"
+				sep=","
+				;;
+		esac
+	done
+
+	for h in /sys/class/hwmon/hwmon*; do
+		[ -r "$h/name" ] || continue
+		hn=$(cat "$h/name" 2>/dev/null || true)
+		case "$hn" in
+			*ath11k*|*wifi*)
+				for tf in "$h"/temp*_input; do
+					[ -r "$tf" ] || continue
+					v=$(cat "$tf" 2>/dev/null || true)
+					case "$v" in ''|*[!0-9]*) continue ;; esac
+					lbl="${hn}($(basename "$h"))"
+					if [ "$v" -gt "$max_mc" ]; then
+						max_mc="$v"
+						max_src="$lbl"
+					fi
+					tc=$(fmt_c "$v")
+					sensors_json="${sensors_json}${sep}{\"name\":\"${lbl}\",\"temp\":${tc}}"
+					sep=","
+				done
+				;;
+		esac
+	done
+
+	MAX_MC="$max_mc"
+	MAX_SRC="$max_src"
+	SENSORS_JSON="[${sensors_json}]"
+}
+
+is_fan_on() {
+	[ -e "$USB_DRV/$USB_DEV" ] || return 1
+	[ "$(cat "$REG_STATE" 2>/dev/null || true)" = "enabled" ]
+}
+
+is_service_running() {
+	ubus call service list '{"name":"usb-fan-ctrl"}' 2>/dev/null | grep -q '"running": true'
+}
+
+fan_on() {
+	if [ ! -e "$USB_DRV/$USB_DEV" ]; then
+		printf '%s' "$USB_DEV" > "$USB_DRV/bind"
+	fi
+}
+
+fan_off() {
+	if [ -e "$USB_DRV/$USB_DEV" ]; then
+		printf '%s' "$USB_DEV" > "$USB_DRV/unbind"
+	fi
+}
+
+apply_once() {
+	case "$CFG_MODE" in
+		force_on)
+			if ! is_fan_on; then
+				fan_on
+				log_msg "ON (forced)"
+			fi
+			;;
+		force_off)
+			if is_fan_on; then
+				fan_off
+				log_msg "OFF (forced)"
+			fi
+			;;
+		auto)
+			if ! in_active_window; then
+				if is_fan_on; then
+					fan_off
+					log_msg "OFF (outside schedule ${CFG_START}-${CFG_END})"
+				fi
+			else
+				read_sensors
+				if [ "$MAX_MC" -ge "$ON_TEMP" ]; then
+					if ! is_fan_on; then
+						fan_on
+						log_msg "ON max_temp=$(fmt_c "$MAX_MC")C (${MAX_SRC})"
+					fi
+				elif [ "$MAX_MC" -le "$OFF_TEMP" ] && [ "$MAX_MC" -gt 0 ]; then
+					if is_fan_on; then
+						fan_off
+						log_msg "OFF max_temp=$(fmt_c "$MAX_MC")C (${MAX_SRC})"
+					fi
+				fi
+			fi
+			;;
+	esac
+}
+
+set_mode() {
+	target="$1"
+	case "$target" in
+		auto|force_on|force_off) ;;
+		*)
+			echo "Invalid mode: $target (use auto|force_on|force_off)" >&2
+			exit 1
+			;;
+	esac
+	uci set usb-fan.general.enabled='1'
+	uci set usb-fan.general.mode="$target"
+	uci commit usb-fan
+	load_cfg
+	log_msg "switched mode -> ${target}"
+	apply_once
+	if ! is_service_running; then
+		/etc/init.d/usb-fan-ctrl start >/dev/null 2>&1 || true
+	fi
+	echo "mode=${target}"
+}
+
+load_cfg
+cmd="${1:-daemon}"
+case "$cmd" in
+	json)
+		read_sensors
+		if is_fan_on; then fon="true"; else fon="false"; fi
+		if [ "$CFG_ENABLED" = "1" ]; then en="true"; else en="false"; fi
+		if [ "$CFG_SCHED" = "1" ]; then sc="true"; else sc="false"; fi
+		if in_active_window; then insc="true"; else insc="false"; fi
+		if is_service_running; then sr="true"; else sr="false"; fi
+		rs=$(cat "$REG_STATE" 2>/dev/null || echo "unknown")
+		g22=$(grep 'gpio22 ' /sys/kernel/debug/gpio 2>/dev/null | awk '{print $3" "$4}' || echo "unknown")
+		now_t=$(date '+%H:%M')
+		printf '{"fan_on":%s,"enabled":%s,"mode":"%s","service_running":%s,"in_schedule":%s,"schedule_enabled":%s,"start_time":"%s","end_time":"%s","now_time":"%s","on_temp":%s,"off_temp":%s,"interval":%s,"max_temp":%s,"max_source":"%s","usb_vbus":"%s","gpio22":"%s","sensors":%s}\n' \
+			"$fon" "$en" "$CFG_MODE" "$sr" "$insc" "$sc" "$CFG_START" "$CFG_END" "$now_t" "$CFG_ON" "$CFG_OFF" "$CFG_INTERVAL" "$(fmt_c "$MAX_MC")" "$MAX_SRC" "$rs" "$g22" "$SENSORS_JSON"
+		;;
+	logs)
+		logread 2>/dev/null | grep 'usb-fan-ctrl:' | tail -n 30 || true
+		;;
+	status)
+		read_sensors
+		if is_fan_on; then st="ON"; else st="OFF"; fi
+		if in_active_window; then win="in-window"; else win="muted-window"; fi
+		rs=$(cat "$REG_STATE" 2>/dev/null || echo "unknown")
+		g22=$(grep 'gpio22 ' /sys/kernel/debug/gpio 2>/dev/null | awk '{print $3,$4}' || echo "unknown")
+		echo "fan=$st mode=$CFG_MODE enabled=$CFG_ENABLED window=$win(${CFG_START}-${CFG_END},sched=$CFG_SCHED) max_temp=$(fmt_c "$MAX_MC")C source=${MAX_SRC} thresholds=[on>=${CFG_ON}C, off<=${CFG_OFF}C] interval=${CFG_INTERVAL}s usb_vbus=${rs} gpio22=[${g22}]"
+		;;
+	mode)
+		set_mode "${2:-}"
+		;;
+	on)
+		set_mode force_on
+		;;
+	off)
+		set_mode force_off
+		;;
+	auto)
+		set_mode auto
+		;;
+	restore)
+		if ! is_fan_on; then
+			fan_on
+			log_msg "disabled: restored USB 5V power"
+		else
+			log_msg "disabled: USB 5V power already on"
+		fi
+		echo "fan=ON"
+		;;
+	daemon)
+		if [ "$CFG_ENABLED" != "1" ]; then
+			if ! is_fan_on; then
+				fan_on
+				log_msg "disabled: restored USB 5V power"
+			fi
+			exit 0
+		fi
+		trap 'exit 0' TERM INT
+		read_sensors
+		log_msg "started (mode=${CFG_MODE} on>=${CFG_ON}C off<=${CFG_OFF}C interval=${CFG_INTERVAL}s sched=${CFG_SCHED}:${CFG_START}-${CFG_END} init_max=$(fmt_c "$MAX_MC")C via ${MAX_SRC})"
+
+		while :; do
+			load_cfg
+			if [ "$CFG_ENABLED" != "1" ]; then
+				if ! is_fan_on; then
+					fan_on
+					log_msg "disabled: restored USB 5V power"
+				fi
+				exit 0
+			fi
+			apply_once
+			sleep "$CFG_INTERVAL" &
+			wait $! || true
+		done
+		;;
+	*)
+		echo "Usage: $0 {daemon|status|json|logs|mode <auto|force_on|force_off>|on|off|auto|restore}" >&2
+		exit 1
+		;;
+esac

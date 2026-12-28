@@ -41,8 +41,8 @@ apply_sed_to_matches "./feeds/luci/modules/luci-mod-system/" "flash.js" "s/192\\
 
 # 3. 源码级三频 Wi-Fi 开箱默认信道、频宽、SSID 与无密码设置（仅首次生成 /etc/config/wireless 时生效，保留配置升级绝不覆盖）
 #    - 2.4G -> SSID X--X / channel 6 / HE20 / US / 无密码
-#    - 5.2G (first_ch < 100) -> SSID X+ / channel 36 / HE160 / US / 无密码
-#    - 5.8G (first_ch >= 100) -> SSID X / channel 149 / HE80 / US / 无密码（彻底避开 100–144 DFS 雷达信道，国行设备开机秒连）
+#    - 5.2G (first_ch < 100) -> SSID X / channel 36 / HE160 / US / 无密码
+#    - 5.8G (first_ch >= 100) -> SSID X- / channel 149 / HE80 / US / 无密码（彻底避开 100–144 DFS 雷达信道，国行设备开机秒连）
 WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
 test -f "$WIFI_UC"
 python3 - "$WIFI_UC" << 'PY_WIFI'
@@ -64,11 +64,11 @@ patch = """\t\t\tlet custom_ssid = null;
 \t\t\t\tif (first_ch >= 100) {
 \t\t\t\t\tchannel = '149';
 \t\t\t\t\thtmode = 'HE80';
-\t\t\t\t\tcustom_ssid = 'X';
+\t\t\t\t\tcustom_ssid = 'X-';
 \t\t\t\t} else {
 \t\t\t\t\tchannel = '36';
 \t\t\t\t\thtmode = 'HE160';
-\t\t\t\t\tcustom_ssid = 'X+';
+\t\t\t\t\tcustom_ssid = 'X';
 \t\t\t\t}
 \t\t\t}
 \t\t\tauto_htmode = null;
@@ -100,10 +100,10 @@ grep -q "channel = '149';" "$WIFI_UC"
 grep -q "channel = '36';" "$WIFI_UC"
 grep -q "channel = '6';" "$WIFI_UC"
 grep -q "custom_ssid = 'X--X';" "$WIFI_UC"
-grep -q "custom_ssid = 'X+';" "$WIFI_UC"
 grep -q "custom_ssid = 'X';" "$WIFI_UC"
+grep -q "custom_ssid = 'X-';" "$WIFI_UC"
 grep -q "encryption: defaults?.encryption || 'none'" "$WIFI_UC"
-echo "✅ mac80211.uc 三频默认 SSID (X--X / X+ / X)、无密码与信道修复已注入"
+echo "✅ mac80211.uc 三频默认 SSID (X--X / X / X-)、无密码与信道修复已注入"
 
 # 3b. 默认网口角色互换：2.5G 口 (wan) 改为 LAN，第 1 个千兆口 (lan1) 改为 WAN
 NET_BOARD="./target/linux/qualcommax/ipq60xx/base-files/etc/board.d/02_network"

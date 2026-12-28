@@ -27,7 +27,7 @@
 
 ![ImmortalWrt AX6600 首页概览（Carbon 主题）](docs/images/luci-overview.jpg)
 
-默认内置 `luci-theme-carbon` 主题（支持浅色/暗色模式切换及「简洁 / 专业」双视图）。上图为京东云雅典娜 AX6600 实机开机概览，直观展示默认 `lan1` WAN 口、三频免 DFS 出厂信道（`X--X` / `X+` / `X`）以及 2G 扩容分区下仅占约 `5%` 的系统存储空间。
+默认内置 `luci-theme-carbon` 主题（支持浅色/暗色模式切换及「简洁 / 专业」双视图）。上图为京东云雅典娜 AX6600 实机开机概览，直观展示默认 `lan1` WAN 口、三频免 DFS 出厂信道（现已更新默认 SSID 为 `X--X` / `X` / `X-`）以及 2G 扩容分区下仅占约 `5%` 的系统存储空间。
 
 ---
 
@@ -53,8 +53,8 @@
 | 频段 | 默认 SSID | 默认密码 | 出厂默认信道 | 出厂默认频宽 | 地区码 | 说明 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **2.4G** | `X--X` | 无密码 | `6` | `HE20` | `US` | 稳定抗干扰，物联网设备兼容佳 |
-| **5.2G** | `X+` | 无密码 | `36` | `HE160` | `US` | 4×4 满血 160MHz（跨 52–64 雷达信道约等 60 秒后上线；若偶发断流可降为 `HE80` 免 DFS） |
-| **5.8G** | `X` | 无密码 | `149` | `HE80` | `US` | **彻底避开 100–144 雷达信道，开机秒出信号，国行终端全兼容** |
+| **5.2G** | `X` | 无密码 | `36` | `HE160` | `US` | 4×4 满血 160MHz（跨 52–64 雷达信道约等 60 秒后上线；若偶发断流可降为 `HE80` 免 DFS） |
+| **5.8G** | `X-` | 无密码 | `149` | `HE80` | `US` | **彻底避开 100–144 雷达信道，开机秒出信号，国行终端全兼容** |
 
 ### 3. 物理按键与网口默认布局
 - **网口默认角色（2.5G 口改 LAN + LAN1 改 WAN）**：首次刷机默认将 2.5G 网口（`wan` 物理口）划入 `br-lan` 作为内网 LAN 口，将第 1 个千兆口（`lan1`）设为默认 WAN 拨号口（即 **LAN**：2.5G 口 + `lan2` + `lan3` + `lan4`；**WAN**：`lan1`）。
@@ -71,6 +71,7 @@
 - **Honk 透明代理**：内置外置 `vmlinux-btf`（兼顾 6 MiB 内核分区限制与完整 eBPF CO-RE 支持）、`honk` + `luci-app-honk` + `v2ray-geoip`/`geosite` + `@daeuniverse` 软件源。
 - **Tailscale & IPv6 三模开关**：`tailscale` + `luci-app-tailscale-community`；集成「全开 / 仅外网 IPv6 / 彻底关闭」三模一键切换与 `honk` AAAA 联动。
 - **Docker、Samba4 与存储**：`dockerd` + `docker-compose` + `luci-app-dockerman`（仅 **有 Docker 版** 内置）+ `samba4-server` + `luci-app-samba4` + `wsdd2` + `luci-app-partexp`（eMMC 独立分区扩容）+ USB/eMMC 自动挂载 + `luci-app-athena-led`（点阵屏）。
+- **USB 散热风扇温控（「管控 → USB 散热风扇」）**：基于雅典娜板载 USB 5V 供电开关（`GPIO 22`），支持 **强制开风扇 / 强制关风扇 / 自动控制** 三模式锁定、上下限温度（默认 `70°C` 开 / `55°C` 关）、检测间隔（默认 `30s`）、跨天生效时间段、多传感器实时温度与启停日志。**出厂默认关闭（`enabled='0'`）**，确保 USB 口正常供电不误伤 U 盘/移动硬盘；仅接散热风扇时可手动启用（启用期间切勿接入 USB 存储设备）。
 
 ---
 
@@ -117,11 +118,13 @@
 ├── files/
 │   ├── etc/
 │   │   ├── apk/                           # @daeuniverse 源与签名公钥
+│   │   ├── config/usb-fan                 # USB 散热风扇默认配置（出厂默认关闭 enabled='0'）
+│   │   ├── init.d/usb-fan-ctrl            # USB 散热风扇 procd 服务与配置重载触发器
 │   │   ├── rc.button/{BTN_1,wps}          # 小键开关 LED 屏 / 大键长按 3 秒熄屏重启
 │   │   ├── sysctl.d/99-ax6600-bbr.conf    # 开启 TCP BBR + fq
 │   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading、一次性迁移 nss-wifi offload=0 与 Docker 日志轮转
-│   ├── usr/bin/ipv6-switch                # 通用 IPv6 三模切换核心脚本
-│   └── ...                                # IPv6 开关 LuCI 界面、ACL 与菜单
+│   ├── usr/bin/{ipv6-switch,usb-fan-ctrl} # IPv6 三模切换 & USB 散热风扇三模式温控脚本
+│   └── ...                                # IPv6 开关与「管控 → USB 散热风扇」LuCI 界面、ACL 与菜单
 ├── AGENTS.md                              # AI 助手脱敏、编译与产物校验规范
 ├── CHANGELOG.md                           # 版本更新日志
 ├── LICENSE                                # MIT 许可证
