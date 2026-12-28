@@ -8,17 +8,17 @@
 
 基于源头上游 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支，**Linux 6.18 LTS + 开源 Qualcomm PPE + SONiC FullCone NAT1 + `firewall4` + `apk`**）构建的 **京东云无线宝雅典娜 AX6600（RE-CS-02 / IPQ6010 / 1GB RAM / eMMC）** 定制开源固件仓库。
 
-面向 **日常高稳定路由 + Honk (eBPF 透明代理) + Tailscale + IPv6 三模开关 + 轻量 Docker + Samba4 共享盘 + Carbon 现代主题** 深度整合，并结合雅典娜平台调优了开源硬件加速、eMMC 寿命保护与三频免 DFS 出厂信道。
+面向 **日常高稳定路由 + Honk (eBPF 透明代理) + Tailscale + IPv6 三模开关 + USB 散热风扇温控 + 轻量 Docker + Samba4 共享盘 + Carbon 现代主题** 深度整合，并结合雅典娜平台调优了纯开源主机路径（默认关闭闭源 NSS 微码）、eMMC 寿命保护与三频免 DFS 出厂信道。
 
 > [!NOTE]
 > **本项目由 AI 全流程托管与智能判断升级**
-> - **AI 全流程自动维护**：每日自动巡检源头上游源码、自主综合评估是否值得升级、按需触发 GitHub Actions 云编译、校验产物完整性与包清单、自动撰写中文更新日志并同步更新 [Releases](https://github.com/wii-me/ImmortalWrt-AX6600/releases) 与 [CHANGELOG.md](CHANGELOG.md)。
+> - **AI 全流程自动维护**：每日自动巡检源头上游源码，结合雅典娜纯开源主机路径的实际影响分层评估是否值得升级（跳过无关机型与低收益变动，避免频繁空编），按需触发 GitHub Actions 云编译、校验产物完整性与包清单、自动撰写中文更新日志并同步更新 [Releases](https://github.com/wii-me/ImmortalWrt-AX6600/releases) 与 [CHANGELOG.md](CHANGELOG.md)。
 > - **仅跟踪底层固件上游**：日常仅检查 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支）的新增提交，不因插件单独更新而盲目空编；确认值得升级触发编译时，会自动同步拉取最新 `luci-theme-carbon`、`honk`、`tailscale` 与 `luci-app-partexp` 一并构建。
 > - **安全与边界约束**：AI 严格遵守 [AGENTS.md](AGENTS.md) 中的公开仓库防泄密与校验门禁，仓库不含任何个人无线密码、定时任务、推送密钥或节点配置；AI 仅负责固件构建与发布，**绝不自动登录或刷写任何路由器设备**。
 
 > [!WARNING]
 > **刷机与分区扩容红线（刷机前必读）**
-> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；每次 Release 均并行提供 **有 Docker 版**（`-docker-`，约 **`113 MiB`**）与 **无 Docker 版**（`-nodocker-`，约 **`56 MiB`**，保留 Samba4 + `partexp` + Honk + Tailscale + Carbon）。**强烈建议在扩容后的分区表（`rootfs ≥ 256 MB`）上刷入**（有 Docker 版严禁刷入未扩容的 60 MB 原厂分区，会溢出变砖）。
+> - **原厂 60 MB 分区红线**：雅典娜原厂双系统 `rootfs` 分区仅 **60 MB**；每次 Release 均并行提供 **有 Docker 版**（`-docker-`，约 **`117 MiB`**）与 **无 Docker 版**（`-nodocker-`，约 **`59.5 MiB`**，保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + USB 散热风扇）。由于无 Docker 版也已贴近 60 MB 临界点，**两个版本均强烈建议在扩容后的分区表（`rootfs ≥ 256 MB`）上刷入**（有 Docker 版严禁刷入未扩容的 60 MB 原厂分区，会溢出变砖）。
 > - **正确刷入顺序**：首次刷入请先刷入不死 U-Boot 与**扩容 GPT 分区表**（确保目标 `rootfs` 分区 **≥ 256 MB**，推荐 512 MB / 1 GB / 2 GB），再通过 U-Boot 刷入对应版本的 `*-squashfs-factory.bin`。已在本套固件上运行的设备日常升级请上传 `*-squashfs-sysupgrade.bin` 并核对 `sha256sums.txt`。
 > - **Docker / Samba4 数据存放红线**：OpenWrt 的 `sysupgrade` 保留配置升级会重新格式化内部 `/overlay`。**务必先使用系统内置的「分区扩容（`partexp`）」将 64G/128G 板载 eMMC 剩余空间划出独立 ext4 分区**，并将 Docker 与 Samba4 数据存放在该独立分区下的目录，切勿直接放在 `/overlay` 中。
 > - **免责声明**：刷机存在变砖、失联等固有风险，请在有线直连、供电稳定及具备 U-Boot/TTL 救砖准备下操作；本项目基于 [MIT 许可证](LICENSE) 按原样提供。
@@ -38,14 +38,15 @@
 
 | 版本名称 | 固件文件名规则 | 镜像体积 | 包含组件 |
 | :--- | :--- | :---: | :--- |
-| **有 Docker 版** | `immortalwrt-ax6600-docker-*.bin` | 约 `113 MiB` | Honk + Tailscale + IPv6 开关 + Carbon + Samba4 + `partexp` + **Docker / Compose / Dockerman** |
-| **无 Docker 版** | `immortalwrt-ax6600-nodocker-*.bin` | 约 `56 MiB` | Honk + Tailscale + IPv6 开关 + Carbon + Samba4 + `partexp`（不含 Docker，更轻量） |
+| **有 Docker 版** | `immortalwrt-ax6600-docker-*.bin` | 约 `117 MiB` | Honk + Tailscale + IPv6 开关 + USB 散热风扇 + Carbon + Samba4 + `partexp` + **Docker / Compose / Dockerman** |
+| **无 Docker 版** | `immortalwrt-ax6600-nodocker-*.bin` | 约 `59.5 MiB` | Honk + Tailscale + IPv6 开关 + USB 散热风扇 + Carbon + Samba4 + `partexp`（不含 Docker，更轻量） |
 
 ### 1. 硬件架构与平台调优
 - **硬件平台**：Qualcomm IPQ6010（4 核 Cortex-A53 1.8 GHz / **1 GB RAM** / eMMC / QCA8081 2.5G 口），原生启用大内存模式保障高并发三频无线稳定。
 - **低温开源加速**：采用 `VIKINGYFY` 开源 **Qualcomm PPE + Flowtable + SONiC FullCone NAT1**（替代高发热闭源 NSS），内置 QCA8081 2.5G 口时钟修复防止出方向丢包或掉速。在移除旧版 `kmod-qca-nss-*` 基础上，本固件同时将上游默认带入的 `kmod-nss-wifi-drv` 设为默认关闭闭源微码（`nss-wifi.general.offload='0'`，全新刷机与保留配置升级均自动一次性迁移），改走纯开源 Linux 原生 `qca-edma` + `qca-ppe` + `ath11k` 主机路径，规避闭源收包环导致的周期性隐性微断流并释放约 **`120 MiB`** 可用内存（如确有需要仍可手动改回 `'1'` 并重启）。
 - **系统稳定性与寿命保护**：开启 TCP `BBR` + `zram-swap` 提升突发抗压能力；全新刷机自动初始化每周日 `04:00` eMMC `fstrim` 维护任务，默认配置 Docker 容器日志轮转（`10m` × 3 份）延长板载闪存寿命。
-- **默认禁用硬件流表卸载**：出厂 `firewall` 默认保持 `flow_offloading='0'`，确保 `honk` 的 eBPF 透明代理完整接管流量（不启用 `honk` 时可在后台随时开启）。
+- **默认禁用软件/硬件流表卸载**：出厂 `firewall` 默认保持 `flow_offloading='0'` 与 `flow_offloading_hw='0'`，确保 `honk` 的 eBPF 透明代理完整接管流量（不启用 `honk` 时可在后台随时开启）。
+- **开箱远程 SSH 兼容**：首次刷机自动解除 `dropbear` 的单接口绑定（清除 `DirectInterface` / `Interface`），开箱即可配合 Tailscale 安全远程运维（保留配置升级不覆盖现有设置）。
 
 ### 2. 三频 Wi-Fi 出厂配置（开箱免 DFS 踩坑）
 仅在首次刷机生成初始无线配置时生效，保留配置升级绝不覆盖用户现有设定：
@@ -75,7 +76,7 @@
 
 ---
 
-## 二、刷机、128G 共享盘与 Docker 上手
+## 二、刷机、共享盘、Docker 与风扇温控上手
 
 ### 1. 刷机与接线速查
 1. **选择镜像**：首次通过 U-Boot 刷入 `*-squashfs-factory.bin`（需先确保已刷扩容 GPT 分区表，`rootfs ≥ 256 MB`）；日常系统内升级在后台上传 `*-squashfs-sysupgrade.bin` 并核对 `sha256sums.txt`。
@@ -92,6 +93,14 @@
 1. **轻量容器建议**：雅典娜配备 1 GB 内存，建议所有 Docker 容器总内存控制在 **300 MB 以内**，避免高峰期内存吃紧影响无线与代理稳定性。
 2. **`honk` 与 Docker 桥接协同**：在 `/etc/honk/config.dae` 的 `routing` 段中建议显式放行 `dip(100.64.0.0/10) -> direct(must)`（Tailscale）与 `dip(172.16.0.0/12) -> direct(must)`（Docker 默认网桥）。
 3. **Tailscale 防火墙提示**：如果在 LuCI 点击了「自动配置防火墙」，会触发 `netifd` 重载清空 `tailscale0` 地址与策略路由表，请紧接着执行一次 `/etc/init.d/tailscale restart` 恢复子网路由。
+
+### 4. USB 散热风扇温控（「管控 → USB 散热风扇」）
+1. **硬件原理与安全前提**：通过控制雅典娜板载 USB 5V VBUS 供电开关（`GPIO 22` / `dwc3-qcom`）实现物理断电启停；**出厂默认关闭（`enabled='0'`）**，不影响正常 USB 供电。**启用期间切勿接入 U 盘、移动硬盘或其他 USB 数据设备**，仅用于控制外接 USB 散热风扇。
+2. **三种锁定模式**：在后台 **「管控 → USB 散热风扇」** 页面支持实时查看多传感器温度（`CPU` + `Wi-Fi A0/A1` + `ath11k` 射频）与启停日志，并支持三模式持久化锁定（不被定时轮询覆盖）：
+   - **自动控制（`auto`）**：按全机最高温度自动启停（默认 **`≥ 70°C` 开 / `≤ 55°C` 关**，每 **`30s`** 检测一次）；支持配置**生效时间段**（允许跨天，如夜间静音，时段外自动停转）。
+   - **强制开风扇（`force_on`）**：立即通电并持续开启，无视温度与时间段。
+   - **强制关风扇（`force_off`）**：立即断电并持续关闭，无视温度与时间段。
+3. **升级保留**：该插件已原生内置于双版本固件，`/etc/config/usb-fan` 在保留配置升级（`sysupgrade`）时自动保留。
 
 ---
 
@@ -122,7 +131,7 @@
 │   │   ├── init.d/usb-fan-ctrl            # USB 散热风扇 procd 服务与配置重载触发器
 │   │   ├── rc.button/{BTN_1,wps}          # 小键开关 LED 屏 / 大键长按 3 秒熄屏重启
 │   │   ├── sysctl.d/99-ax6600-bbr.conf    # 开启 TCP BBR + fq
-│   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading、一次性迁移 nss-wifi offload=0 与 Docker 日志轮转
+│   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading、解除 dropbear 绑定、一次性迁移 nss-wifi offload=0、启用 usb-fan-ctrl 与 Docker 日志轮转
 │   ├── usr/bin/{ipv6-switch,usb-fan-ctrl} # IPv6 三模切换 & USB 散热风扇三模式温控脚本
 │   └── ...                                # IPv6 开关与「管控 → USB 散热风扇」LuCI 界面、ACL 与菜单
 ├── AGENTS.md                              # AI 助手脱敏、编译与产物校验规范
