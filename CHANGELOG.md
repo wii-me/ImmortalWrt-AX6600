@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-12-29 — `ax6600-20261229_2132-r0-b53e8d0`
+
+- **Release Tag**：`ax6600-20261229_2132-r0-b53e8d0`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `b53e8d0`（对比 `edf4fc4` 新增 `19` 个提交）
+- **CI 构建**：Workflow Run `#52531396388`（`prepare` `2s` + `build (docker)` `32m10s` / `build (nodocker)` `32m11s` 并行 + `release` `1m36s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261229_2132-squashfs-factory.bin` | `117.37 MiB`（`123,070,446` 字节） | `14adf05ef47b775bc5c4fd72eeabd913856d00b44394424521cb2011de858f57` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20261229_2132-squashfs-sysupgrade.bin` | `117.04 MiB`（`122,726,672` 字节） | `e37e6657a8dac1e1d3b824256d0f89549f312022d757cc9e1dd82dfaadb0d97a` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261229_2132-squashfs-factory.bin` | `59.77 MiB`（`62,673,256` 字节） | `b8aa51be53d57c4ee58b66f1aee46c0af6a32a5976ca0daac45c83cba4a5ecf2` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20261229_2132-squashfs-sysupgrade.bin` | `59.46 MiB`（`62,351,632` 字节） | `4a71f8fc643060183ec11b709b82651413781840636a07681fcea9154f60331d` |
+
+### 为什么值得更新 & 上游核心改动与驱动亮点
+- **`ath11k` / `mac80211` 纯开源无线主机路径关键稳定性修复（`a642c4e`、`d134647`、`6fd6a5f`）**：`kmod-ath11k` 升级至 `6.18.68.7.2-r92`：
+  - `ath11k_dp_process_rx` 在未完成完整 MSDU 时仍及时补充 RX 缓冲区防止高负载 RX 环饥饿；`ath11k_dp_process_rx_err` 为每个 REO 描述符重置 `drop` 标志，消除前包被拒误丢后续分片或描述符泄漏隐患；
+  - 固件重启恢复通过 `synchronize_rcu()` 排空在途 WMI 命令并以 release/acquire 语义同步 `ATH11K_FLAG_CRASH_FLUSH`，仅在 NAPI 激活时禁用外置 IRQ 防止中断深度失衡，恢复后重置缓存发射功率上限并重新下发温控限频，设备重开时唤醒挂起队列，并修正 4-addr/EAPOL 帧封装与 AST 哈希索引；
+  - 修正 HE RX MCS 空间流掩码偏移（`rx_chain_mask_shift`）、MU-PPDU 末位用户统计、AP 模式清除广播 TWT 能力位并向正确对端发送 TWT teardown。
+- **Qualcomm PPE 开源转发路径修复（`6aebb51`、`b53e8d0`）**：为开启 VLAN 过滤的 PPE 端口预留空 VSI 与末行 XLT 规则以保留链路本地帧陷阱（`qca_ppe_main.c` / `qca_ppe_vlan.c`），并改进 PPE 整形上行路径与每流 VLAN 追踪。
+- **`odhcpd` 升级与安全清理（`d3bf2d3`、`d15c1ce`、`234ec60`、`4a14db8`）**：`odhcpd-ipv6only` 升级至 `2026.12.27~ae514db9-r1`（底层设备变更时重建 RA 套接字）；同步 OpenWrt PR 23236 退役过时 `AF_ALG` 包并禁用 OpenSSL（`3.5.10-r2`）/ wolfSSL AF_ALG 引擎。
+- **组件同步**：`luci-app-honk` / `luci-lib-daeuniverse` 同步至 `26.361.23235~dc67143`（`dc67143`），`luci-theme-carbon` 同步 `a43fe4d`（`1.2.6-r1`）；上游 `f6fd19b` 更新 `kmod-nss-wifi-drv` 至 `20261227-r1`，本固件仍默认保持 `nss-wifi.general.offload='0'` 纯开源主机路径。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.68~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.68~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.68-r1`
+- **无线驱动**：`kmod-ath11k` / `kmod-ath11k-ahb` / `kmod-ath11k-pci` `6.18.68.7.2-r92`（`kmod-nss-wifi-drv` `6.18.68.20261227-r1` 仅作符号依赖保留，默认停用闭源微码）
+- **默认主题与统计**：`luci-theme-carbon` `1.2.6-r1`（`a43fe4d`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta8-r1` + `luci-app-honk` `26.361.23235~dc67143` + `luci-lib-daeuniverse` `26.361.23235~dc67143`（`dc67143`）
+- **Tailscale & 存储**：`tailscale` `1.106.5-r1` + `luci-app-tailscale-community` `26.358.33286~d350e7c` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `20261224-r2`
+- **系统与网络组件**：`firewall4` `2026.11.08~3722eadc-r9` + `fullconenat-sonic` `20261224-r1` + `luci-app-fullconenat-sonic` `20261224-r2` + `odhcpd-ipv6only` `2026.12.27~ae514db9-r1` + `openssl-util` / `libopenssl3` `3.5.10-r2`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.358.33286~d350e7c`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-27 — `ax6600-20261227_0600-r0-edf4fc4`
 
 - **Release Tag**：`ax6600-20261227_0600-r0-edf4fc4`
