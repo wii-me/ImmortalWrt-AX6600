@@ -170,6 +170,12 @@ jobs:
       - name: 更新 Feeds 与自定义软件包
         run: |
           cd "$GITHUB_WORKSPACE/wrt"
+          for FCONF in feeds.conf feeds.conf.default; do
+            if [ -f "$FCONF" ]; then
+              sed -i -E '/^[[:space:]]*src-[A-Za-z0-9_-]+[[:space:]]+(video|pon_drivers|pon_userspace)([[:space:]]|$)/s/^/# disabled by CI: /' "$FCONF"
+            fi
+          done
+          rm -rf feeds/video* feeds/pon_drivers* feeds/pon_userspace* package/feeds/video package/feeds/pon_drivers package/feeds/pon_userspace
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           ./scripts/feeds install -f python3-pysocks python3-unidecode
