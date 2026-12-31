@@ -12,6 +12,10 @@ on:
           - nodocker
         default: all
 
+concurrency:
+  group: ax6600-firmware-build
+  cancel-in-progress: false
+
 env:
   REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
   REPO_BRANCH: owrt
@@ -22,6 +26,7 @@ env:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
+    permissions: {}
     outputs:
       wrt_full_sha: ${{ steps.meta.outputs.wrt_full_sha }}
       wrt_hash: ${{ steps.meta.outputs.wrt_hash }}
@@ -30,6 +35,8 @@ jobs:
       rev: ${{ steps.meta.outputs.rev }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
       matrix: ${{ steps.meta.outputs.matrix }}
+      cache_week: ${{ steps.meta.outputs.cache_week }}
+      single_variant: ${{ steps.meta.outputs.single_variant }}
     steps:
       - name: 锁定上游源码提交与构建矩阵
         id: meta
@@ -42,13 +49,14 @@ jobs:
           WRT_HASH="${WRT_FULL_SHA:0:7}"
           DATE_DISPLAY="$(TZ=Asia/Shanghai date +'%Y%m%d %H:%M')"
           DATE_FILE="$(TZ=Asia/Shanghai date +'%Y%m%d_%H%M')"
+          CACHE_WEEK="$(TZ=Asia/Shanghai date +'%G-W%V')"
           REV="r0-${WRT_HASH}"
           RELEASE_TAG="ax6600-${DATE_FILE}-${REV}"
 
           case "$INPUT_VARIANTS" in
-            docker) MATRIX='["docker"]' ;;
-            nodocker) MATRIX='["nodocker"]' ;;
-            all|"") MATRIX='["docker","nodocker"]' ;;
+            docker) MATRIX='["docker"]'; SINGLE_VARIANT='true' ;;
+            nodocker) MATRIX='["nodocker"]'; SINGLE_VARIANT='true' ;;
+            all|"") MATRIX='["docker","nodocker"]'; SINGLE_VARIANT='false' ;;
             *) echo "::error::未知构建变体: $INPUT_VARIANTS"; exit 1 ;;
           esac
 
@@ -60,6 +68,8 @@ jobs:
             echo "rev=$REV"
             echo "release_tag=$RELEASE_TAG"
             echo "matrix=$MATRIX"
+            echo "cache_week=$CACHE_WEEK"
+            echo "single_variant=$SINGLE_VARIANT"
           } >> "$GITHUB_OUTPUT"
 
           echo "✅ 锁定上游提交: $WRT_FULL_SHA ($REV)"
@@ -109,6 +119,7 @@ jobs:
           ln -sfn /mnt/build_wrt "$GITHUB_WORKSPACE/wrt"
 
       - name: 拉取锁定提交的 VIKINGYFY/immortalwrt (owrt)
+        id: wrt
         run: |
           set -euo pipefail
           git init "$GITHUB_WORKSPACE/wrt"
@@ -118,7 +129,9 @@ jobs:
             git fetch --depth=1 origin "$REPO_BRANCH"
           fi
           git checkout FETCH_HEAD
-          echo "✅ [$VARIANT] 上游源码 commit: $(git rev-parse --short HEAD)"
+          TOOLS_HASH="$(git rev-parse HEAD:tools HEAD:toolchain | sha256sum | cut -c1-12)"
+          echo "tools_hash=$TOOLS_HASH" >> "$GITHUB_OUTPUT"
+          echo "✅ [$VARIANT] 上游源码 commit: $(git rev-parse --short HEAD) (tools_hash=$TOOLS_HASH)"
 
           PROJECT_MIRRORS_FILE="./scripts/projectsmirrors.json"
           if [ -f "$PROJECT_MIRRORS_FILE" ]; then
@@ -130,34 +143,47 @@ jobs:
           if [ -d "$GITHUB_WORKSPACE/files" ]; then
             mkdir -p "$GITHUB_WORKSPACE/wrt/files"
             cp -a "$GITHUB_WORKSPACE/files/." "$GITHUB_WORKSPACE/wrt/files/"
-            chmod 755 \
-              "$GITHUB_WORKSPACE/wrt/files/usr/bin/ipv6-switch" \
-              "$GITHUB_WORKSPACE/wrt/files/usr/bin/usb-fan-ctrl" \
-              "$GITHUB_WORKSPACE/wrt/files/etc/init.d/usb-fan-ctrl" \
-              "$GITHUB_WORKSPACE/wrt/files/etc/init.d/edma-irq-affinity" \
-              "$GITHUB_WORKSPACE/wrt/files/etc/uci-defaults/zz-99-custom-defaults" \
-              "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/BTN_1" \
-              "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/wps" 2>/dev/null || true
+            for DIR in \
+              "$GITHUB_WORKSPACE/wrt/files/usr/bin" \
+              "$GITHUB_WORKSPACE/wrt/files/etc/init.d" \
+              "$GITHUB_WORKSPACE/wrt/files/etc/uci-defaults" \
+              "$GITHUB_WORKSPACE/wrt/files/etc/rc.button"; do
+              [ -d "$DIR" ] && find "$DIR" -maxdepth 1 -type f -exec chmod 755 {} +
+            done
             echo "✅ [$VARIANT] 已同步自定义 files 至 wrt/files"
           fi
 
-      - name: 恢复编译缓存
-        id: check-cache
+      - name: 恢复源码包缓存 (dl)
+        id: cache-dl
+        uses: actions/cache/restore@v5
+        with:
+          path: /mnt/build_wrt/dl
+          key: ${{ runner.os }}-ax6600-dl-${{ needs.prepare.outputs.cache_week }}-${{ hashFiles('Config/**') }}
+          restore-keys: |
+            ${{ runner.os }}-ax6600-dl-${{ needs.prepare.outputs.cache_week }}-
+            ${{ runner.os }}-ax6600-dl-
+
+      - name: 恢复工具链与宿主机缓存 (tools)
+        id: cache-tools
         uses: actions/cache/restore@v5
         with:
           path: |
-            /mnt/build_wrt/.ccache
-            /mnt/build_wrt/.go-build
-            /mnt/build_wrt/dl
             /mnt/build_wrt/staging_dir/host*
             /mnt/build_wrt/staging_dir/tool*
-          key: ${{ runner.os }}-ax6600-owrt-${{ matrix.variant }}-${{ hashFiles('Config/**', 'Scripts/**') }}-${{ github.run_id }}
+          key: ${{ runner.os }}-ax6600-tools-${{ matrix.variant }}-${{ steps.wrt.outputs.tools_hash }}-${{ hashFiles('.github/scripts/**') }}
+
+      - name: 恢复编译缓存 (ccache)
+        id: cache-ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: /mnt/build_wrt/.ccache
+          key: ${{ runner.os }}-ax6600-ccache-${{ matrix.variant }}-${{ needs.prepare.outputs.cache_week }}-${{ needs.prepare.outputs.wrt_hash }}
           restore-keys: |
-            ${{ runner.os }}-ax6600-owrt-${{ matrix.variant }}-
-            ${{ runner.os }}-ax6600-owrt-
+            ${{ runner.os }}-ax6600-ccache-${{ matrix.variant }}-${{ needs.prepare.outputs.cache_week }}-
+            ${{ runner.os }}-ax6600-ccache-${{ matrix.variant }}-
 
       - name: 激活工具链与宿主缓存时间戳
-        if: steps.check-cache.outputs.cache-matched-key != ''
+        if: steps.cache-tools.outputs.cache-matched-key != ''
         run: |
           if [ -d "/mnt/build_wrt/staging_dir" ]; then
             find "/mnt/build_wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
@@ -213,7 +239,6 @@ jobs:
           "$GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh"
 
           make defconfig -j$(nproc)
-          make clean -j$(nproc)
 
           echo "=== [$VARIANT] 正在执行 .config 与驱动完备性断言 ==="
           FAIL=0
@@ -340,7 +365,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/wrt"
           mkdir -p /mnt/build_wrt/.ccache /mnt/build_wrt/.go-build
           export CCACHE_DIR=/mnt/build_wrt/.ccache
-          ccache -M 3G
+          ccache -M 1.5G
           ccache -z
 
           THREADS=$(( $(nproc) + 1 ))
@@ -348,18 +373,31 @@ jobs:
           make -j"$THREADS" || make -j1 V=s
           ccache -s
 
-      - name: 保存编译缓存
-        if: success() || failure()
+      - name: 保存源码包缓存 (dl)
+        if: success() && steps.cache-dl.outputs.cache-hit != 'true' && (matrix.variant == 'docker' || needs.prepare.outputs.single_variant == 'true')
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /mnt/build_wrt/dl
+          key: ${{ runner.os }}-ax6600-dl-${{ needs.prepare.outputs.cache_week }}-${{ hashFiles('Config/**') }}
+
+      - name: 保存工具链与宿主机缓存 (tools)
+        if: success() && steps.cache-tools.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: |
-            /mnt/build_wrt/.ccache
-            /mnt/build_wrt/.go-build
-            /mnt/build_wrt/dl
             /mnt/build_wrt/staging_dir/host*
             /mnt/build_wrt/staging_dir/tool*
-          key: ${{ runner.os }}-ax6600-owrt-${{ matrix.variant }}-${{ hashFiles('Config/**', 'Scripts/**') }}-${{ github.run_id }}
+          key: ${{ runner.os }}-ax6600-tools-${{ matrix.variant }}-${{ steps.wrt.outputs.tools_hash }}-${{ hashFiles('.github/scripts/**') }}
+
+      - name: 保存编译缓存 (ccache)
+        if: success() && steps.cache-ccache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /mnt/build_wrt/.ccache
+          key: ${{ runner.os }}-ax6600-ccache-${{ matrix.variant }}-${{ needs.prepare.outputs.cache_week }}-${{ needs.prepare.outputs.wrt_hash }}
 
       - name: 上传失败日志
         if: failure()
@@ -415,6 +453,9 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7
+
       - name: 汇聚所有变体产物
         uses: actions/download-artifact@v8
         with:
@@ -433,6 +474,21 @@ jobs:
           ls -lh
           cat sha256sums.txt
 
+      - name: 发布前产物门禁校验与生成发布摘要
+        env:
+          REV: ${{ needs.prepare.outputs.rev }}
+          WRT_HASH: ${{ needs.prepare.outputs.wrt_hash }}
+          EXPECTED_MATRIX: ${{ needs.prepare.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/verify-release-assets.sh
+          .github/scripts/verify-release-assets.sh \
+            --dir release_upload \
+            --matrix "$EXPECTED_MATRIX" \
+            --rev "$REV" \
+            --wrt-hash "$WRT_HASH" \
+            --body-out "${{ runner.temp }}/release-body.md"
+
       - name: 发布至 GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -440,19 +496,7 @@ jobs:
           name: ImmortalWrt AX6600 (jdcloud_re-cs-02) — ${{ needs.prepare.outputs.rev }} (${{ needs.prepare.outputs.date_display }})
           files: release_upload/*
           overwrite_files: true
-          body: |
-            ## ImmortalWrt AX6600 开源定制固件 (JDCloud RE-CS-02) — `${{ needs.prepare.outputs.rev }}`
-            - **源码上游**: `VIKINGYFY/immortalwrt` (`owrt` @ `${{ needs.prepare.outputs.wrt_hash }}`, Linux 6.18 LTS + 开源 PPE)
-            - **默认纯开源主机路径（关闭 NSS 微码 + 多核中断/RPS 分摊）**: 默认设置 `nss-wifi.general.offload='0'`、`network.globals.packet_steering='2'` 并通过 `edma-irq-affinity` 按中断名将 `edma_rxdesc0`/`edma_txcmpl0` 动态分核至 `CPU1`/`CPU2`，同时在纯 eMMC 设备上自动禁用无用的 `ubihealthd` 自启（规避闭源收包环周期性微断流、释放约 `120 MiB` 内存并均衡四核负载）
-            - **双版本发布（统一命名）**:
-              - **有 Docker 版**（`immortalwrt-ax6600-docker-*.bin`）：含 Docker / Dockerman / Compose 全家桶 + Samba4 + `partexp` + Honk + Tailscale + Carbon
-              - **无 Docker 版**（`immortalwrt-ax6600-nodocker-*.bin`）：不含 Docker，更轻量，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + 按键/网口定制
-            - **默认主题**: `luci-theme-carbon` + `nlbwmon`（保留 `bootstrap` 兜底）
-            - **三频出厂默认**: `2.4G` `X--X` (ch6/HE20)、`5.2G` `X` (ch36/HE160)、`5.8G` `X-` (ch149/HE80)，默认无密码、美区 US
-            - **USB 散热风扇温控**: 内置「管控 → USB 散热风扇」（基于板载 USB 5V `GPIO 22` 开关，支持自动控制 / 强制开 / 强制关、上下限温度与生效时段；出厂默认关闭不误伤 U 盘）
-            - **默认网口**: 2.5G 口 (`wan`) 已改为 LAN 口，第 1 个千兆口 (`lan1`) 已改为默认 WAN 口
-            - **物理按键**: 小键短按开关 LED 屏，大键长按 3 秒熄屏并重启
-            - **默认后台**: `192.168.2.1` / 空密码；刷机前请确认已刷扩容 GPT 分区表（`rootfs` ≥ 256 MB）
+          body_path: ${{ runner.temp }}/release-body.md
 
       - name: 清理旧 Release（保留最近 3 版）
         uses: actions/github-script@v9

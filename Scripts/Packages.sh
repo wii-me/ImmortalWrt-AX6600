@@ -12,21 +12,35 @@ record_ver() {
 	printf '%s %s %s %s\n' "$pkg" "$repo" "$branch" "$commit" >> "$VER_FILE"
 }
 
+clone_with_retry() {
+	local target="$1"
+	shift
+	local attempt
+	for attempt in 1 2 3; do
+		rm -rf "$target"
+		if git clone --depth=1 "$@" "$target"; then
+			return 0
+		fi
+		echo "⚠️ git clone $target 第 $attempt 次失败，等待重试..." >&2
+		sleep 5
+	done
+	return 1
+}
+
 # 1. 拉取 luci-theme-carbon 主题
-rm -rf luci-theme-carbon ../feeds/luci/themes/luci-theme-carbon 2>/dev/null || true
-git clone --depth=1 https://github.com/mrjoechen/luci-theme-carbon.git luci-theme-carbon
+rm -rf ../feeds/luci/themes/luci-theme-carbon 2>/dev/null || true
+clone_with_retry luci-theme-carbon https://github.com/mrjoechen/luci-theme-carbon.git
 record_ver "luci-theme-carbon" "mrjoechen/luci-theme-carbon" "luci-theme-carbon"
 echo "✅ 已拉取 luci-theme-carbon"
 
 # 2. 拉取 luci-app-partexp（eMMC 独立分区扩容助手）
-rm -rf luci-app-partexp ../feeds/luci/applications/luci-app-partexp 2>/dev/null || true
-git clone --depth=1 --single-branch --branch main https://github.com/sirpdboy/luci-app-partexp.git luci-app-partexp
+rm -rf ../feeds/luci/applications/luci-app-partexp 2>/dev/null || true
+clone_with_retry luci-app-partexp --single-branch --branch main https://github.com/sirpdboy/luci-app-partexp.git
 record_ver "luci-app-partexp" "sirpdboy/luci-app-partexp" "luci-app-partexp"
 echo "✅ 已拉取 luci-app-partexp"
 
 # 3. 拉取 daeuniverse/openwrt-packages，保留 honk / luci-app-honk / luci-lib-daeuniverse / vmlinux-btf
-rm -rf daeuniverse
-git clone --depth=1 https://github.com/daeuniverse/openwrt-packages.git daeuniverse
+clone_with_retry daeuniverse https://github.com/daeuniverse/openwrt-packages.git
 # 保留 daeuniverse/.git 以便 luci.mk 为 luci-app-honk / luci-lib-daeuniverse 生成正确版本号
 rm -rf \
 	daeuniverse/dae \
