@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+# Dynamically split Qualcomm IPQ60xx EDMA RX/TX hard IRQs off CPU0 onto CPU1/CPU2
+# so wired DMA interrupts do not contend with Wi-Fi interrupts on CPU0.
+
+START=98
+
+set_irq_cpu() {
+	local name="$1" cpu="$2" irq
+	irq="$(awk -v n="$name" '$NF == n { gsub(/:$/, "", $1); print $1; exit }' /proc/interrupts 2>/dev/null)"
+	[ -n "$irq" ] && [ -w "/proc/irq/$irq/smp_affinity_list" ] && echo "$cpu" > "/proc/irq/$irq/smp_affinity_list" 2>/dev/null || true
+}
+
+start() {
+	set_irq_cpu edma_rxdesc0 1
+	set_irq_cpu edma_txcmpl0 2
+}
+
+restart() {
+	start
+}

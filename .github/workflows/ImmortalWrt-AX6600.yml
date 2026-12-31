@@ -134,6 +134,7 @@ jobs:
               "$GITHUB_WORKSPACE/wrt/files/usr/bin/ipv6-switch" \
               "$GITHUB_WORKSPACE/wrt/files/usr/bin/usb-fan-ctrl" \
               "$GITHUB_WORKSPACE/wrt/files/etc/init.d/usb-fan-ctrl" \
+              "$GITHUB_WORKSPACE/wrt/files/etc/init.d/edma-irq-affinity" \
               "$GITHUB_WORKSPACE/wrt/files/etc/uci-defaults/zz-99-custom-defaults" \
               "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/BTN_1" \
               "$GITHUB_WORKSPACE/wrt/files/etc/rc.button/wps" 2>/dev/null || true
@@ -436,7 +437,7 @@ jobs:
           body: |
             ## ImmortalWrt AX6600 开源定制固件 (JDCloud RE-CS-02) — `${{ needs.prepare.outputs.rev }}`
             - **源码上游**: `VIKINGYFY/immortalwrt` (`owrt` @ `${{ needs.prepare.outputs.wrt_hash }}`, Linux 6.18 LTS + 开源 PPE)
-            - **默认纯开源主机路径（关闭 NSS 微码）**: 默认设置 `nss-wifi.general.offload='0'`（全新刷机与保留配置升级均自动生效），改走 Linux 原生 `qca-edma` + `qca-ppe` + `ath11k` 主机路径，规避上游 `kmod-nss-wifi-drv` 闭源固件接管收包导致的周期性微断流并释放约 `120 MiB` 可用内存
+            - **默认纯开源主机路径（关闭 NSS 微码 + 多核中断/RPS 分摊）**: 默认设置 `nss-wifi.general.offload='0'`、`network.globals.packet_steering='2'` 并通过 `edma-irq-affinity` 按中断名将 `edma_rxdesc0`/`edma_txcmpl0` 动态分核至 `CPU1`/`CPU2`，同时在纯 eMMC 设备上自动禁用无用的 `ubihealthd` 自启（规避闭源收包环周期性微断流、释放约 `120 MiB` 内存并均衡四核负载）
             - **双版本发布（统一命名）**:
               - **有 Docker 版**（`immortalwrt-ax6600-docker-*.bin`）：含 Docker / Dockerman / Compose 全家桶 + Samba4 + `partexp` + Honk + Tailscale + Carbon
               - **无 Docker 版**（`immortalwrt-ax6600-nodocker-*.bin`）：不含 Docker，更轻量，完整保留 Samba4 + `partexp` + Honk + Tailscale + Carbon + 按键/网口定制

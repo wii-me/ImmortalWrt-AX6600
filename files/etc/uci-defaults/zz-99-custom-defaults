@@ -62,4 +62,30 @@ if [ -x /etc/init.d/usb-fan-ctrl ]; then
 	/etc/init.d/usb-fan-ctrl enable 2>/dev/null || true
 fi
 
+# 6. 多核包引导（全 4 核 RPS）一次性迁移与 EDMA 硬中断分核开机注册（仅在未开启 packet_steering 时设置，不覆盖用户自定义）
+if ! uci -q get system.@imm_init[0].edma_rps_migrated >/dev/null 2>&1; then
+	cur_ps="$(uci -q get network.globals.packet_steering || uci -q get network.@globals[0].packet_steering || true)"
+	if [ -z "$cur_ps" ] || [ "$cur_ps" = "0" ]; then
+		if uci -q get network.globals >/dev/null 2>&1; then
+			uci set network.globals.packet_steering='2'
+			uci commit network
+		elif uci -q get network.@globals[0] >/dev/null 2>&1; then
+			uci set network.@globals[0].packet_steering='2'
+			uci commit network
+		fi
+	fi
+	uci set system.@imm_init[0].edma_rps_migrated='1'
+	uci commit system
+fi
+if [ -x /etc/init.d/edma-irq-affinity ]; then
+	/etc/init.d/edma-irq-affinity enable 2>/dev/null || true
+	/etc/init.d/edma-irq-affinity start 2>/dev/null || true
+fi
+
+# 7. 纯 eMMC 设备（无 /dev/ubi0 NAND 卷）停用无用的 ubihealthd 自启（保留 ubi-utils 以满足 base-files/fstools 依赖）
+if [ ! -e /dev/ubi0 ] && [ -x /etc/init.d/ubihealthd ]; then
+	/etc/init.d/ubihealthd stop 2>/dev/null || true
+	/etc/init.d/ubihealthd disable 2>/dev/null || true
+fi
+
 exit 0

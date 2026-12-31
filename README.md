@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **本项目由 AI 全流程托管与智能判断升级**
-> - **AI 全流程自动维护**：每日自动巡检源头上游源码，结合雅典娜纯开源主机路径的实际影响分层评估是否值得升级（跳过无关机型与低收益变动，避免频繁空编），按需触发 GitHub Actions 云编译、校验产物完整性与包清单、自动撰写中文更新日志并同步更新 [Releases](https://github.com/wii-me/ImmortalWrt-AX6600/releases) 与 [CHANGELOG.md](CHANGELOG.md)。
+> - **AI 全流程自动维护**：每日自动巡检源头上游源码，结合雅典娜纯开源主机路径按实际价值评估是否值得升级（跳过无关机型与低收益变动，避免频繁空编），按需触发 GitHub Actions 云编译、校验产物完整性与包清单、自动撰写中文更新日志并同步更新 [Releases](https://github.com/wii-me/ImmortalWrt-AX6600/releases) 与 [CHANGELOG.md](CHANGELOG.md)。
 > - **仅跟踪底层固件上游**：日常仅检查 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支）的新增提交，不因插件单独更新而盲目空编；确认值得升级触发编译时，会自动同步拉取最新 `luci-theme-carbon`、`honk`、`tailscale` 与 `luci-app-partexp` 一并构建。
 > - **安全与边界约束**：AI 严格遵守 [AGENTS.md](AGENTS.md) 中的公开仓库防泄密与校验门禁，仓库不含任何个人无线密码、定时任务、推送密钥或节点配置；AI 仅负责固件构建与发布，**绝不自动登录或刷写任何路由器设备**。
 
@@ -44,7 +44,8 @@
 ### 1. 硬件架构与平台调优
 - **硬件平台**：Qualcomm IPQ6010（4 核 Cortex-A53 1.8 GHz / **1 GB RAM** / eMMC / QCA8081 2.5G 口），原生启用大内存模式保障高并发三频无线稳定。
 - **低温开源加速**：采用 `VIKINGYFY` 开源 **Qualcomm PPE + Flowtable + SONiC FullCone NAT1**（替代高发热闭源 NSS），内置 QCA8081 2.5G 口时钟修复防止出方向丢包或掉速。在移除旧版 `kmod-qca-nss-*` 基础上，本固件同时将上游默认带入的 `kmod-nss-wifi-drv` 设为默认关闭闭源微码（`nss-wifi.general.offload='0'`，全新刷机与保留配置升级均自动一次性迁移），改走纯开源 Linux 原生 `qca-edma` + `qca-ppe` + `ath11k` 主机路径，规避闭源收包环导致的周期性隐性微断流并释放约 **`120 MiB`** 可用内存（如确有需要仍可手动改回 `'1'` 并重启）。
-- **系统稳定性与寿命保护**：开启 TCP `BBR` + `zram-swap` 提升突发抗压能力；全新刷机自动初始化每周日 `04:00` eMMC `fstrim` 维护任务，默认配置 Docker 容器日志轮转（`10m` × 3 份）延长板载闪存寿命。
+- **多核中断与包引导优化**：内置 `edma-irq-affinity` 开机服务按中断名动态将 `edma_rxdesc0` / `edma_txcmpl0` 从 `CPU0` 分核至 `CPU1` / `CPU2`（与 `CPU0` 无线中断隔离），并默认一次性开启全 4 核 RPS 数据包引导（`network.globals.packet_steering='2'`），在高带宽下载与 `honk` eBPF 代理并发时均衡四核负载。
+- **系统稳定性与寿命保护**：开启 TCP `BBR` + `zram-swap` 提升突发抗压能力；纯 eMMC 环境下自动停用无用的 NAND `ubihealthd` 自启（保留 `ubi-utils` 满足基础包依赖）；全新刷机自动初始化每周日 `04:00` eMMC `fstrim` 维护任务，默认配置 Docker 容器日志轮转（`10m` × 3 份）延长板载闪存寿命。
 - **默认禁用软件/硬件流表卸载**：出厂 `firewall` 默认保持 `flow_offloading='0'` 与 `flow_offloading_hw='0'`，确保 `honk` 的 eBPF 透明代理完整接管流量（不启用 `honk` 时可在后台随时开启）。
 - **开箱远程 SSH 兼容**：首次刷机自动解除 `dropbear` 的单接口绑定（清除 `DirectInterface` / `Interface`），开箱即可配合 Tailscale 安全远程运维（保留配置升级不覆盖现有设置）。
 
@@ -128,10 +129,11 @@
 │   ├── etc/
 │   │   ├── apk/                           # @daeuniverse 源与签名公钥
 │   │   ├── config/usb-fan                 # USB 散热风扇默认配置（出厂默认关闭 enabled='0'）
+│   │   ├── init.d/edma-irq-affinity       # 开机按中断名动态分核 edma_rxdesc0/txcmpl0 至 CPU1/CPU2
 │   │   ├── init.d/usb-fan-ctrl            # USB 散热风扇 procd 服务与配置重载触发器
 │   │   ├── rc.button/{BTN_1,wps}          # 小键开关 LED 屏 / 大键长按 3 秒熄屏重启
 │   │   ├── sysctl.d/99-ax6600-bbr.conf    # 开启 TCP BBR + fq
-│   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading、解除 dropbear 绑定、一次性迁移 nss-wifi offload=0、启用 usb-fan-ctrl 与 Docker 日志轮转
+│   │   └── uci-defaults/zz-99-custom-defaults  # Carbon 默认主题、禁用 flow_offloading、解除 dropbear 绑定、迁移 nss-wifi offload=0 / packet_steering=2、启用 edma-irq-affinity 与 usb-fan-ctrl、停用 eMMC 无用 ubihealthd 与 Docker 日志轮转
 │   ├── usr/bin/{ipv6-switch,usb-fan-ctrl} # IPv6 三模切换 & USB 散热风扇三模式温控脚本
 │   └── ...                                # IPv6 开关与「管控 → USB 散热风扇」LuCI 界面、ACL 与菜单
 ├── AGENTS.md                              # AI 助手脱敏、编译与产物校验规范
