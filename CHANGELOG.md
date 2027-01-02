@@ -4,6 +4,37 @@
 
 ---
 
+## 2027-01-02 — `ax6600-20270102_1903-r0-e24ca82`
+
+- **Release Tag**：`ax6600-20270102_1903-r0-e24ca82`
+- **上游基准**：`VIKINGYFY/immortalwrt` `owrt` @ `e24ca82`（对比 `b53e8d0` 新增 `21` 个提交）
+- **本仓库提交**：`ef293d7`、`43270a3`、`5936e29`（多核 EDMA 中断分流、默认全核 RPS、纯 eMMC 停用 `ubihealthd` 及 CI 门禁加固）
+- **CI 构建**：Workflow Run `#53288262878`（`prepare` `3s` + `build (docker)` `2h18m8s` / `build (nodocker)` `1h40m22s` 并行 + `release` `33s`）
+
+### 双版本固件清单
+| 版本 | 类型 | 文件名 | 大小 | SHA256 |
+| :---: | :---: | :--- | :---: | :--- |
+| **有 Docker 版**（`docker`） | Factory | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20270102_1903-squashfs-factory.bin` | `117.36 MiB`（`123,057,671` 字节） | `d3e9864c8b2d99238ac6cbcbfab00beee186c84f9ed6be1c2243cd2aec4f0673` |
+| **有 Docker 版**（`docker`） | Sysupgrade | `immortalwrt-ax6600-docker-jdcloud_re-cs-02-20270102_1903-squashfs-sysupgrade.bin` | `117.04 MiB`（`122,726,672` 字节） | `7477755c659666907d7d443f014a1d772104b89f1a2527e4ac22f9695fec44b3` |
+| **无 Docker 版**（`nodocker`） | Factory | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20270102_1903-squashfs-factory.bin` | `59.76 MiB`（`62,662,128` 字节） | `405a2191ea96c1518eb5ae73ef6389048395c8d512b63ffba90732d359fd85cf` |
+| **无 Docker 版**（`nodocker`） | Sysupgrade | `immortalwrt-ax6600-nodocker-jdcloud_re-cs-02-20270102_1903-squashfs-sysupgrade.bin` | `59.46 MiB`（`62,351,632` 字节） | `1aa7c2b444f2740a0881617f0038dbc44bc02b1577b0a7416b77009396b3012a` |
+
+### 为什么值得更新 & 上游核心改动与亮点
+- **Linux 6.18 核心网络栈修复（`4e78fa5`）**：新增 `765-net-core-reconcile-promiscuity-after-rx-mode-sync.patch`，修复无硬件单播过滤的 DSA 端口与堆叠网络设备在同步地址后未在 RTNL 锁下重新核对混杂模式标志的缺陷，防止端口残留混杂模式及 IPv6 组播退出时无锁修改底层接口（`qca-edma`）标志，直接提升 `re-cs-02` 纯开源 `qca-edma` + DSA 多网口及桥接/`macvlan` 场景的稳定性。
+- **本仓库新增多核中断分流与全核 RPS 均衡（`ef293d7`）**：新增 `edma-irq-affinity` 自启动服务按中断名将 `edma_rxdesc0` / `edma_txcmpl0` 动态绑定至 `CPU1` / `CPU2`，首次开机与保留配置升级自动启用全核 RPS（`packet_steering='2'`），并在纯 eMMC 设备上自动禁用无用的 `ubihealthd`。
+- **无线与平台补丁整理及源清理（`12df48f`、`02ded72`、`2d0dcbc`、`6ba2ce5`、`e24ca82`）**：`kmod-ath11k` 同步至 `6.18.68.7.2-r95`（重组 `ath11k` / `ath11k-nss` 与 `mac80211` 卸载统计补丁结构），整理 QualcommAX 时钟与设备树补丁，移除不再使用的 `ponwrt` feed；`luci-theme-carbon` 同步至 `1.2.6-r1`（`805c26b`）。
+
+### 内置核心组件版本（两版共享）
+- **Kernel**：`6.18.68~680deaa389588cfe5a00a6a2c9caf3e5-r1`（有 Docker 版）/ `6.18.68~280d81ece4542ce49615023651f9a6b0-r1`（无 Docker 版）+ **Detached BTF**：`vmlinux-btf` `6.18.68-r1`
+- **无线驱动**：`kmod-ath11k` `6.18.68.7.2-r95`（`kmod-nss-wifi-drv` `6.18.68.20261227-r1` 仅作符号依赖保留，默认停用闭源微码）
+- **默认主题与统计**：`luci-theme-carbon` `1.2.6-r1`（`805c26b`）+ `nlbwmon` `2025.06.02~29236be6-r2`
+- **Honk 全家桶**：`honk` `0.1.0_beta8-r1` + `luci-app-honk` `26.361.23235~dc67143` + `luci-lib-daeuniverse` `26.361.23235~dc67143`（`dc67143`）
+- **Tailscale & 存储**：`tailscale` `1.106.5-r1` + `luci-app-tailscale-community` `26.358.33286~d350e7c` + `samba4-server` `4.24.5-r3` + `wsdd2` `2023.12.21~b676d8ac-r2` + `luci-app-partexp` `2.0.5-r20260318`（`ef79d6b`）+ `luci-app-athena-led` `20261224-r2`
+- **系统与网络组件**：`firewall4` `2026.11.08~3722eadc-r9` + `fullconenat-sonic` `20261224-r1` + `luci-app-fullconenat-sonic` `20261224-r2` + `odhcpd-ipv6only` `2026.12.27~ae514db9-r1` + `openssl-util` / `libopenssl3` `3.5.10-r2`
+- **仅有 Docker 版（`docker`）额外包含**：`dockerd` `29.6.1-r1` + `docker` `29.6.1-r1` + `docker-compose` `5.8.1-r1` + `tini` `0.19.0-r4` + `luci-app-dockerman` `26.358.33286~d350e7c`（共 `410` 个包；**无 Docker 版**共 `373` 个包）
+
+---
+
 ## 2026-12-29 — `ax6600-20261229_2132-r0-b53e8d0`
 
 - **Release Tag**：`ax6600-20261229_2132-r0-b53e8d0`
